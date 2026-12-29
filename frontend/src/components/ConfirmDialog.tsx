@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLanguage } from '../context/LanguageContext';
 import { Modal } from './Modal';
 
 export interface ConfirmDialogProps {
@@ -19,11 +20,13 @@ export function ConfirmDialog({
   onConfirm,
   title,
   description,
-  confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  confirmLabel,
+  cancelLabel,
   isSubmitting = false,
   tone = 'primary',
 }: ConfirmDialogProps) {
+  const { isBn } = useLanguage();
+
   const confirmClasses =
     tone === 'danger'
       ? 'bg-red-600 text-white hover:bg-red-700'
@@ -40,7 +43,7 @@ export function ConfirmDialog({
             onClick={onClose}
             className="min-h-[42px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-dark-text transition hover:bg-soft-bg disabled:opacity-50"
           >
-            {cancelLabel}
+            {cancelLabel ?? (isBn ? 'বাতিল' : 'Cancel')}
           </button>
           <button
             type="button"
@@ -48,7 +51,11 @@ export function ConfirmDialog({
             onClick={onConfirm}
             className={`min-h-[42px] rounded-lg px-5 py-2 text-sm font-semibold transition disabled:opacity-50 ${confirmClasses}`}
           >
-            {isSubmitting ? 'Processing...' : confirmLabel}
+            {isSubmitting
+              ? isBn
+                ? 'অপেক্ষা করুন...'
+                : 'Processing...'
+              : (confirmLabel ?? (isBn ? 'নিশ্চিত করুন' : 'Confirm'))}
           </button>
         </div>
       </div>

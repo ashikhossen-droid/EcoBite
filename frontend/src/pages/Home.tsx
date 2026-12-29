@@ -19,11 +19,13 @@ import { FoodCard } from '../components/FoodCard';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorState } from '../components/ErrorState';
+import { useLanguage } from '../context/LanguageContext';
 import { useAsync } from '../hooks/useAsync';
 import { useNow } from '../hooks/useNow';
 import { getFoods, getPublicStats } from '../services/foods';
 import { AREAS, CATEGORIES, FoodCategory } from '../types';
 import { formatBDT } from '../utils/format';
+import { formatDigits, translateArea, translateCategory } from '../utils/i18n';
 
 const CATEGORY_ICON: Record<FoodCategory, React.ComponentType<{ className?: string }>> = {
   'Rice & Biryani': Utensils,
@@ -37,6 +39,7 @@ const CATEGORY_ICON: Record<FoodCategory, React.ComponentType<{ className?: stri
 export default function HomePage() {
   const navigate = useNavigate();
   const nowMs = useNow(1000);
+  const { lang, isBn } = useLanguage();
 
   const fetchDeals = useCallback(() => getFoods({ sort: 'highest_discount' }), []);
   const fetchStats = useCallback(() => getPublicStats(), []);
@@ -58,21 +61,24 @@ export default function HomePage() {
         <div className="max-w-3xl space-y-4">
           <span className="inline-flex items-center gap-2 rounded-full bg-fresh-green/10 px-3 py-1 text-xs font-semibold text-primary-green">
             <Leaf className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
-            Dhaka Surplus Food Marketplace
+            {isBn ? 'ঢাকা উদ্বৃত্ত খাবার মার্কেটপ্লেস' : 'Dhaka Surplus Food Marketplace'}
           </span>
           <h1 className="text-3xl font-bold tracking-tight text-dark-text sm:text-5xl">
-            Save Food. Save Money. Save the Planet.
+            {isBn
+              ? 'খাবার বাঁচান। টাকা বাঁচান। পৃথিবী বাঁচান।'
+              : 'Save Food. Save Money. Save the Planet.'}
           </h1>
           <p className="text-base leading-relaxed text-dark-text/75 sm:text-lg">
-            Rescue fresh closing-time meals from trusted neighborhood restaurants at up to 60% off
-            with Cash on Pickup, while helping direct unsold food to verified local NGOs.
+            {isBn
+              ? 'দোকান বন্ধের আগে বিশ্বস্ত রেস্তোরাঁ থেকে ৬০% পর্যন্ত ছাড়ে তাজা খাবার রিজার্ভ করুন ও দোকানে গিয়ে নগদ পরিশোধে সংগ্রহ করুন; বাকি খাবার যাচাইকৃত এনজিওতে দান করা হয়।'
+              : 'Rescue fresh closing-time meals from trusted neighborhood restaurants at up to 60% off with Cash on Pickup, while helping direct unsold food to verified local NGOs.'}
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
             <Link
               to="/marketplace"
               className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary-green px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-green/90"
             >
-              <span>Browse Marketplace</span>
+              <span>{isBn ? 'মার্কেটপ্লেস দেখুন' : 'Browse Marketplace'}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link
@@ -80,14 +86,14 @@ export default function HomePage() {
               className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-dark-text transition hover:bg-soft-bg"
             >
               <Store className="h-4 w-4 text-primary-green" aria-hidden="true" />
-              <span>Join as a Restaurant</span>
+              <span>{isBn ? 'রেস্তোরাঁ হিসেবে যুক্ত হোন' : 'Join as a Restaurant'}</span>
             </Link>
           </div>
 
           <div className="border-t border-slate-100 pt-4">
             <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-dark-text/70">
               <MapPin className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
-              Quick jump by Dhaka neighborhood:
+              {isBn ? 'এলাকা অনুযায়ী দ্রুত খুঁজুন:' : 'Quick jump by Dhaka neighborhood:'}
             </p>
             <div className="flex flex-wrap gap-2">
               {AREAS.map((areaName) => (
@@ -96,7 +102,7 @@ export default function HomePage() {
                   to={`/marketplace?area=${encodeURIComponent(areaName)}`}
                   className="inline-flex min-h-[34px] items-center rounded-full border border-slate-200 bg-soft-bg px-3.5 py-1 text-xs font-semibold text-dark-text transition hover:border-fresh-green hover:bg-fresh-green/10 hover:text-primary-green"
                 >
-                  {areaName}
+                  {translateArea(areaName, lang)}
                 </Link>
               ))}
             </div>
@@ -108,16 +114,20 @@ export default function HomePage() {
       <section className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-bold text-dark-text">Today&apos;s Best Deals</h2>
+            <h2 className="text-2xl font-bold text-dark-text">
+              {isBn ? 'আজকের সেরা ডিল' : "Today's Best Deals"}
+            </h2>
             <p className="text-sm text-dark-text/70">
-              Live dynamic discounts sorted by highest savings right now.
+              {isBn
+                ? 'এই মুহূর্তের সর্বোচ্চ ছাড় অনুযায়ী সাজানো লাইভ ডায়নামিক অফার।'
+                : 'Live dynamic discounts sorted by highest savings right now.'}
             </p>
           </div>
           <Link
             to="/marketplace?sort=highest_discount"
             className="inline-flex min-h-[40px] items-center gap-1 text-sm font-semibold text-primary-green hover:underline"
           >
-            <span>View all deals</span>
+            <span>{isBn ? 'সব ডিল দেখুন' : 'View all deals'}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
@@ -133,9 +143,13 @@ export default function HomePage() {
           />
         ) : bestDeals.length === 0 ? (
           <EmptyState
-            title="No surplus deals available right now"
-            description="Check back closer to restaurant closing hours or explore the full marketplace."
-            actionLabel="Open Marketplace"
+            title={isBn ? 'এই মুহূর্তে কোনো ডিল নেই' : 'No surplus deals available right now'}
+            description={
+              isBn
+                ? 'রেস্তোরাঁ বন্ধের সময়ের কাছাকাছি আবার দেখুন বা সম্পূর্ণ মার্কেটপ্লেস দেখুন।'
+                : 'Check back closer to restaurant closing hours or explore the full marketplace.'
+            }
+            actionLabel={isBn ? 'মার্কেটপ্লেস খুলুন' : 'Open Marketplace'}
             onAction={() => {
               navigate('/marketplace');
             }}
@@ -167,7 +181,9 @@ export default function HomePage() {
 
       {/* Categories */}
       <section className="space-y-4">
-        <h2 className="text-2xl font-bold text-dark-text">Browse by Category</h2>
+        <h2 className="text-2xl font-bold text-dark-text">
+          {isBn ? 'ক্যাটাগরি অনুযায়ী দেখুন' : 'Browse by Category'}
+        </h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {CATEGORIES.map((category) => {
             const Icon = CATEGORY_ICON[category];
@@ -181,10 +197,14 @@ export default function HomePage() {
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-fresh-green/10 text-primary-green">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </span>
-                <span className="text-sm font-semibold text-dark-text">{category}</span>
+                <span className="text-sm font-semibold text-dark-text">
+                  {translateCategory(category, lang)}
+                </span>
                 {count > 0 && (
                   <span className="text-[11px] font-medium text-dark-text/60">
-                    {count} {count === 1 ? 'meal' : 'meals'}
+                    {isBn
+                      ? `${formatDigits(count, lang)}টি খাবার`
+                      : `${String(count)} ${count === 1 ? 'meal' : 'meals'}`}
                   </span>
                 )}
               </Link>
@@ -197,16 +217,17 @@ export default function HomePage() {
       <section className="rounded-2xl bg-primary-green p-6 text-white shadow-sm sm:p-8">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-bold">Community Impact</h2>
+            <h2 className="text-2xl font-bold">
+              {isBn ? 'আমাদের সম্মিলিত প্রভাব' : 'Community Impact'}
+            </h2>
             <p className="text-sm text-white/80">
-              Every reserved meal and NGO donation keeps fresh food out of landfills.
+              {isBn
+                ? 'প্রতিটি রিজার্ভ করা খাবার এবং এনজিও অনুদান খাদ্য অপচয় কমাতে সাহায্য করে।'
+                : 'Every reserved meal and NGO donation keeps fresh food out of landfills.'}
             </p>
           </div>
-          <Link
-            to="/about"
-            className="text-sm font-semibold text-discount-gold hover:underline"
-          >
-            Learn how pricing works
+          <Link to="/about" className="text-sm font-semibold text-discount-gold hover:underline">
+            {isBn ? 'দাম কীভাবে কমে জানুন' : 'Learn how pricing works'}
           </Link>
         </div>
 
@@ -226,27 +247,35 @@ export default function HomePage() {
         ) : (
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div className="rounded-xl bg-white/10 p-4">
-              <p className="text-xs font-medium text-white/80">Meals Saved</p>
+              <p className="text-xs font-medium text-white/80">
+                {isBn ? 'বাঁচানো খাবার' : 'Meals Saved'}
+              </p>
               <p className="mt-1 text-2xl font-bold sm:text-3xl">
-                {statsState.data.mealsSaved.toLocaleString('en-US')}
+                {formatDigits(statsState.data.mealsSaved.toLocaleString('en-US'), lang)}
               </p>
             </div>
             <div className="rounded-xl bg-white/10 p-4">
-              <p className="text-xs font-medium text-white/80">Customer Savings</p>
+              <p className="text-xs font-medium text-white/80">
+                {isBn ? 'ক্রেতাদের সাশ্রয়' : 'Customer Savings'}
+              </p>
               <p className="mt-1 text-2xl font-bold sm:text-3xl">
-                {formatBDT(statsState.data.moneySavedBdt)}
+                {formatBDT(statsState.data.moneySavedBdt, lang)}
               </p>
             </div>
             <div className="rounded-xl bg-white/10 p-4">
-              <p className="text-xs font-medium text-white/80">Verified Restaurants</p>
+              <p className="text-xs font-medium text-white/80">
+                {isBn ? 'যাচাইকৃত রেস্তোরাঁ' : 'Verified Restaurants'}
+              </p>
               <p className="mt-1 text-2xl font-bold sm:text-3xl">
-                {statsState.data.activeRestaurants}
+                {formatDigits(statsState.data.activeRestaurants, lang)}
               </p>
             </div>
             <div className="rounded-xl bg-white/10 p-4">
-              <p className="text-xs font-medium text-white/80">Partner NGOs</p>
+              <p className="text-xs font-medium text-white/80">
+                {isBn ? 'সহযোগী এনজিও' : 'Partner NGOs'}
+              </p>
               <p className="mt-1 text-2xl font-bold sm:text-3xl">
-                {statsState.data.partnerNgos}
+                {formatDigits(statsState.data.partnerNgos, lang)}
               </p>
             </div>
           </div>
@@ -255,36 +284,47 @@ export default function HomePage() {
 
       {/* 3-Step How EcoBite Works */}
       <section className="space-y-5">
-        <h2 className="text-2xl font-bold text-dark-text">How EcoBite Works</h2>
+        <h2 className="text-2xl font-bold text-dark-text">
+          {isBn ? 'EcoBite কীভাবে কাজ করে' : 'How EcoBite Works'}
+        </h2>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-fresh-green/10 text-sm font-bold text-primary-green">
               <Clock className="h-4 w-4" aria-hidden="true" />
             </span>
-            <h3 className="mt-3 text-lg font-bold text-dark-text">1. Watch Live Tiers Drop</h3>
+            <h3 className="mt-3 text-lg font-bold text-dark-text">
+              {isBn ? '১. লাইভ দাম কমা দেখুন' : '1. Watch Live Tiers Drop'}
+            </h3>
             <p className="mt-1.5 text-sm leading-relaxed text-dark-text/75">
-              Restaurants list closing-time surplus. Prices step down automatically from 20% up to
-              60% off as closing approaches.
+              {isBn
+                ? 'রেস্তোরাঁ বন্ধের সময় যত এগিয়ে আসে, দাম স্বয়ংক্রিয়ভাবে ২০% থেকে ৬০% পর্যন্ত কমে যায়।'
+                : 'Restaurants list closing-time surplus. Prices step down automatically from 20% up to 60% off as closing approaches.'}
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-fresh-green/10 text-sm font-bold text-primary-green">
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
             </span>
-            <h3 className="mt-3 text-lg font-bold text-dark-text">2. Reserve &amp; Get Code</h3>
+            <h3 className="mt-3 text-lg font-bold text-dark-text">
+              {isBn ? '২. রিজার্ভ করুন ও কোড পান' : '2. Reserve & Get Code'}
+            </h3>
             <p className="mt-1.5 text-sm leading-relaxed text-dark-text/75">
-              Lock in your meal snapshot price and receive a unique 6-digit pickup code. No online
-              prepayment required.
+              {isBn
+                ? 'বর্তমান দামে খাবার লক করুন এবং সাথে সাথে ৬ সংখ্যার পিকআপ কোড পান। কোনো অগ্রিম পেমেন্ট নেই।'
+                : 'Lock in your meal snapshot price and receive a unique 6-digit pickup code. No online prepayment required.'}
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-fresh-green/10 text-sm font-bold text-primary-green">
               <HeartHandshake className="h-4 w-4" aria-hidden="true" />
             </span>
-            <h3 className="mt-3 text-lg font-bold text-dark-text">3. Cash Pickup or NGO Aid</h3>
+            <h3 className="mt-3 text-lg font-bold text-dark-text">
+              {isBn ? '৩. নগদ পিকআপ বা এনজিও দান' : '3. Cash Pickup or NGO Aid'}
+            </h3>
             <p className="mt-1.5 text-sm leading-relaxed text-dark-text/75">
-              Pay cash at the counter before closing, while unreserved surplus can be donated to
-              verified NGOs in the same area.
+              {isBn
+                ? 'দোকান বন্ধের আগে নগদ টাকায় খাবার নিন; অবিক্রীত খাবার এলাকার যাচাইকৃত এনজিওতে দান করা হয়।'
+                : 'Pay cash at the counter before closing, while unreserved surplus can be donated to verified NGOs in the same area.'}
             </p>
           </div>
         </div>

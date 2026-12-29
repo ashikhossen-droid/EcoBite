@@ -3,35 +3,45 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { HeartHandshake, ShoppingBag, Store, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { getDashboardPathForRole } from '../utils/roles';
+import { useLanguage } from '../context/LanguageContext';
 import { ApiServiceError } from '../services/api';
 import { Area, AREAS, UserRole } from '../types';
+import { translateArea } from '../utils/i18n';
+import { getDashboardPathForRole } from '../utils/roles';
 import { validateRegisterFields } from '../utils/validation';
 
 type RegisterableRole = Exclude<UserRole, 'ADMIN'>;
 
 const ROLE_OPTIONS: {
   value: RegisterableRole;
-  title: string;
-  desc: string;
+  titleEn: string;
+  titleBn: string;
+  descEn: string;
+  descBn: string;
   Icon: React.ComponentType<{ className?: string }>;
 }[] = [
   {
     value: 'CUSTOMER',
-    title: 'Customer',
-    desc: 'Reserve surplus meals at dynamic discounts',
+    titleEn: 'Customer',
+    titleBn: 'ক্রেতা',
+    descEn: 'Reserve surplus meals at dynamic discounts',
+    descBn: 'কম দামে উদ্বৃত্ত খাবার রিজার্ভ করুন',
     Icon: ShoppingBag,
   },
   {
     value: 'RESTAURANT',
-    title: 'Restaurant',
-    desc: 'Sell closing-time surplus & donate leftovers',
+    titleEn: 'Restaurant',
+    titleBn: 'রেস্তোরাঁ',
+    descEn: 'Sell closing-time surplus & donate leftovers',
+    descBn: 'দিন শেষের খাবার বিক্রি ও দান করুন',
     Icon: Store,
   },
   {
     value: 'NGO',
-    title: 'NGO',
-    desc: 'Accept & distribute free surplus donations',
+    titleEn: 'NGO',
+    titleBn: 'এনজিও',
+    descEn: 'Accept & distribute free surplus donations',
+    descBn: 'বিনামূল্যে খাদ্য অনুদান গ্রহণ ও বিতরণ করুন',
     Icon: HeartHandshake,
   },
 ];
@@ -39,6 +49,7 @@ const ROLE_OPTIONS: {
 export default function RegisterPage() {
   const [searchParams] = useSearchParams();
   const { register } = useAuth();
+  const { lang, isBn } = useLanguage();
   const navigate = useNavigate();
 
   const paramRole = searchParams.get('role');
@@ -82,7 +93,7 @@ export default function RegisterPage() {
         area,
         address: address.trim() || undefined,
       });
-      toast.success('Account created successfully!');
+      toast.success(isBn ? 'অ্যাকাউন্ট তৈরি হয়েছে!' : 'Account created successfully!');
       navigate(getDashboardPathForRole(created.role), { replace: true });
     } catch (err) {
       if (err instanceof ApiServiceError) {
@@ -102,9 +113,13 @@ export default function RegisterPage() {
     <div className="mx-auto max-w-xl px-4 py-10">
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold text-dark-text">Create your EcoBite account</h1>
+          <h1 className="text-2xl font-bold text-dark-text">
+            {isBn ? 'নতুন EcoBite অ্যাকাউন্ট তৈরি করুন' : 'Create your EcoBite account'}
+          </h1>
           <p className="text-sm text-dark-text/70">
-            Choose your role and neighborhood to start rescuing surplus food.
+            {isBn
+              ? 'আপনার ভূমিকা ও এলাকা বেছে নিয়ে শুরু করুন।'
+              : 'Choose your role and neighborhood to start rescuing surplus food.'}
           </p>
         </div>
 
@@ -119,9 +134,11 @@ export default function RegisterPage() {
 
         <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 space-y-5" noValidate>
           <div>
-            <span className="mb-2 block text-sm font-semibold text-dark-text">Select Role</span>
+            <span className="mb-2 block text-sm font-semibold text-dark-text">
+              {isBn ? 'ভূমিকা নির্বাচন করুন' : 'Select Role'}
+            </span>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              {ROLE_OPTIONS.map(({ value, title, desc, Icon }) => {
+              {ROLE_OPTIONS.map(({ value, titleEn, titleBn, descEn, descBn, Icon }) => {
                 const selected = role === value;
                 return (
                   <button
@@ -140,8 +157,10 @@ export default function RegisterPage() {
                       className={`h-5 w-5 ${selected ? 'text-primary-green' : 'text-dark-text/60'}`}
                       aria-hidden="true"
                     />
-                    <span className="text-sm font-bold text-dark-text">{title}</span>
-                    <span className="text-xs leading-snug">{desc}</span>
+                    <span className="text-sm font-bold text-dark-text">
+                      {isBn ? titleBn : titleEn}
+                    </span>
+                    <span className="text-xs leading-snug">{isBn ? descBn : descEn}</span>
                   </button>
                 );
               })}
@@ -151,7 +170,15 @@ export default function RegisterPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="reg-name" className="mb-1 block text-sm font-semibold text-dark-text">
-                {role === 'CUSTOMER' ? 'Full Name' : `${role === 'RESTAURANT' ? 'Restaurant' : 'NGO'} Name`}
+                {isBn
+                  ? role === 'CUSTOMER'
+                    ? 'আপনার নাম'
+                    : role === 'RESTAURANT'
+                      ? 'রেস্তোরাঁর নাম'
+                      : 'এনজিওর নাম'
+                  : role === 'CUSTOMER'
+                    ? 'Full Name'
+                    : `${role === 'RESTAURANT' ? 'Restaurant' : 'NGO'} Name`}
               </label>
               <input
                 id="reg-name"
@@ -160,7 +187,7 @@ export default function RegisterPage() {
                 onChange={(e) => {
                   setName(e.target.value);
                 }}
-                placeholder="e.g. Tariq Ahmed"
+                placeholder={isBn ? 'যেমন: তারেক আহমেদ' : 'e.g. Tariq Ahmed'}
                 className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-dark-text"
               />
               {fieldErrors.name && (
@@ -170,7 +197,7 @@ export default function RegisterPage() {
 
             <div>
               <label htmlFor="reg-phone" className="mb-1 block text-sm font-semibold text-dark-text">
-                Phone Number (BD)
+                {isBn ? 'মোবাইল নম্বর (বাংলাদেশ)' : 'Phone Number (BD)'}
               </label>
               <input
                 id="reg-phone"
@@ -192,7 +219,7 @@ export default function RegisterPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="reg-email" className="mb-1 block text-sm font-semibold text-dark-text">
-                Email Address
+                {isBn ? 'ইমেইল ঠিকানা' : 'Email Address'}
               </label>
               <input
                 id="reg-email"
@@ -212,7 +239,7 @@ export default function RegisterPage() {
 
             <div>
               <label htmlFor="reg-area" className="mb-1 block text-sm font-semibold text-dark-text">
-                Area
+                {isBn ? 'এলাকা' : 'Area'}
               </label>
               <select
                 id="reg-area"
@@ -224,7 +251,7 @@ export default function RegisterPage() {
               >
                 {AREAS.map((a) => (
                   <option key={a} value={a}>
-                    {a}
+                    {translateArea(a, lang)}
                   </option>
                 ))}
               </select>
@@ -234,7 +261,7 @@ export default function RegisterPage() {
           {role !== 'CUSTOMER' && (
             <div>
               <label htmlFor="reg-address" className="mb-1 block text-sm font-semibold text-dark-text">
-                Pickup Address
+                {isBn ? 'পিকআপ ঠিকানা' : 'Pickup Address'}
               </label>
               <input
                 id="reg-address"
@@ -243,7 +270,7 @@ export default function RegisterPage() {
                 onChange={(e) => {
                   setAddress(e.target.value);
                 }}
-                placeholder="Street, block, landmark"
+                placeholder={isBn ? 'রোড, ব্লক, এলাকা' : 'Street, block, landmark'}
                 className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-dark-text"
               />
             </div>
@@ -255,7 +282,7 @@ export default function RegisterPage() {
                 htmlFor="reg-password"
                 className="mb-1 block text-sm font-semibold text-dark-text"
               >
-                Password (8+ chars)
+                {isBn ? 'পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)' : 'Password (8+ chars)'}
               </label>
               <input
                 id="reg-password"
@@ -277,7 +304,7 @@ export default function RegisterPage() {
                 htmlFor="reg-confirm"
                 className="mb-1 block text-sm font-semibold text-dark-text"
               >
-                Confirm Password
+                {isBn ? 'পাসওয়ার্ড নিশ্চিত করুন' : 'Confirm Password'}
               </label>
               <input
                 id="reg-confirm"
@@ -303,14 +330,22 @@ export default function RegisterPage() {
             className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-primary-green px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-green/90 disabled:opacity-60"
           >
             <UserPlus className="h-4 w-4" aria-hidden="true" />
-            <span>{isSubmitting ? 'Creating account...' : 'Create Account'}</span>
+            <span>
+              {isSubmitting
+                ? isBn
+                  ? 'অ্যাকাউন্ট তৈরি হচ্ছে...'
+                  : 'Creating account...'
+                : isBn
+                  ? 'অ্যাকাউন্ট তৈরি করুন'
+                  : 'Create Account'}
+            </span>
           </button>
         </form>
 
         <p className="mt-5 text-center text-sm text-dark-text/75">
-          Already have an account?{' '}
+          {isBn ? 'আগেই অ্যাকাউন্ট আছে?' : 'Already have an account?'}{' '}
           <Link to="/login" className="font-semibold text-primary-green hover:underline">
-            Sign in
+            {isBn ? 'লগইন করুন' : 'Sign in'}
           </Link>
         </p>
       </div>

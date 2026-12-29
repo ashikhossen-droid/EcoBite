@@ -5,10 +5,12 @@ import { FoodCard } from '../components/FoodCard';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorState } from '../components/ErrorState';
+import { useLanguage } from '../context/LanguageContext';
 import { useNow } from '../hooks/useNow';
 import { getFoods } from '../services/foods';
 import { isMockMode } from '../services/auth';
 import { AREAS, CATEGORIES, FoodFilterParams, FoodItem } from '../types';
+import { formatDigits, translateArea, translateCategory } from '../utils/i18n';
 import { calculateDynamicPrice } from '../utils/pricing';
 
 type SortOption = NonNullable<FoodFilterParams['sort']>;
@@ -18,6 +20,7 @@ export default function MarketplacePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const nowMs = useNow(1000);
   const mockEnabled = isMockMode();
+  const { lang, isBn } = useLanguage();
 
   const area = searchParams.get('area') ?? 'All Areas';
   const category = searchParams.get('category') ?? 'All Categories';
@@ -61,7 +64,6 @@ export default function MarketplacePage() {
     void loadFoods();
   }, [loadFoods]);
 
-  // Keep visible mock prices in sync with live tier changes on the shared tick.
   const displayedFoods = useMemo(() => {
     if (!mockEnabled) return foods;
     const updated = foods.map((f) => {
@@ -126,16 +128,20 @@ export default function MarketplacePage() {
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-dark-text sm:text-3xl">Surplus Food Marketplace</h1>
+          <h1 className="text-2xl font-bold text-dark-text sm:text-3xl">
+            {isBn ? 'উদ্বৃত্ত খাবারের মার্কেটপ্লেস' : 'Surplus Food Marketplace'}
+          </h1>
           <p className="text-sm text-dark-text/70">
-            {displayedFoods.length} listing{displayedFoods.length === 1 ? '' : 's'} matching your filters
+            {isBn
+              ? `মোট ${formatDigits(displayedFoods.length, lang)}টি খাবার পাওয়া গেছে`
+              : `${String(displayedFoods.length)} listing${displayedFoods.length === 1 ? '' : 's'} matching your filters`}
           </p>
         </div>
 
         <form onSubmit={handleSearchSubmit} className="flex w-full gap-2 sm:w-auto">
           <div className="relative flex-1 sm:w-72">
             <label htmlFor="marketplace-search" className="sr-only">
-              Search meals or restaurants
+              {isBn ? 'খাবার বা রেস্তোরাঁ খুঁজুন' : 'Search meals or restaurants'}
             </label>
             <Search
               className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-dark-text/50"
@@ -148,7 +154,7 @@ export default function MarketplacePage() {
               onChange={(e) => {
                 setSearchInput(e.target.value);
               }}
-              placeholder="Search meal, restaurant, or area..."
+              placeholder={isBn ? 'খাবার, রেস্তোরাঁ বা এলাকা...' : 'Search meal, restaurant, or area...'}
               className="h-11 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm text-dark-text"
             />
           </div>
@@ -156,16 +162,13 @@ export default function MarketplacePage() {
             type="submit"
             className="min-h-[44px] rounded-lg bg-primary-green px-4 text-sm font-semibold text-white transition hover:bg-primary-green/90"
           >
-            Search
+            {isBn ? 'খুঁজুন' : 'Search'}
           </button>
         </form>
       </div>
 
       {/* Quick Category Chips */}
-      <div
-        aria-label="Quick category filter"
-        className="flex flex-wrap items-center gap-2"
-      >
+      <div aria-label="Quick category filter" className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => {
@@ -177,7 +180,7 @@ export default function MarketplacePage() {
               : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
           }`}
         >
-          All Categories
+          {translateCategory('All Categories', lang)}
         </button>
         {CATEGORIES.map((cat) => {
           const active = category === cat;
@@ -194,7 +197,7 @@ export default function MarketplacePage() {
                   : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
               }`}
             >
-              {cat}
+              {translateCategory(cat, lang)}
             </button>
           );
         })}
@@ -208,7 +211,7 @@ export default function MarketplacePage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label htmlFor="filter-area" className="mb-1 block text-xs font-semibold text-dark-text/75">
-              Area
+              {isBn ? 'এলাকা' : 'Area'}
             </label>
             <select
               id="filter-area"
@@ -218,10 +221,10 @@ export default function MarketplacePage() {
               }}
               className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-dark-text"
             >
-              <option value="All Areas">All Areas</option>
+              <option value="All Areas">{translateArea('All Areas', lang)}</option>
               {AREAS.map((a) => (
                 <option key={a} value={a}>
-                  {a}
+                  {translateArea(a, lang)}
                 </option>
               ))}
             </select>
@@ -232,7 +235,7 @@ export default function MarketplacePage() {
               htmlFor="filter-category"
               className="mb-1 block text-xs font-semibold text-dark-text/75"
             >
-              Category
+              {isBn ? 'ক্যাটাগরি' : 'Category'}
             </label>
             <select
               id="filter-category"
@@ -242,10 +245,10 @@ export default function MarketplacePage() {
               }}
               className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-dark-text"
             >
-              <option value="All Categories">All Categories</option>
+              <option value="All Categories">{translateCategory('All Categories', lang)}</option>
               {CATEGORIES.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {translateCategory(c, lang)}
                 </option>
               ))}
             </select>
@@ -253,7 +256,7 @@ export default function MarketplacePage() {
 
           <div>
             <label htmlFor="filter-sort" className="mb-1 block text-xs font-semibold text-dark-text/75">
-              Sort By
+              {isBn ? 'সাজান' : 'Sort By'}
             </label>
             <select
               id="filter-sort"
@@ -263,9 +266,11 @@ export default function MarketplacePage() {
               }}
               className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-dark-text"
             >
-              <option value="highest_discount">Highest Discount</option>
-              <option value="lowest_price">Lowest Price</option>
-              <option value="closing_soon">Closing Soon</option>
+              <option value="highest_discount">
+                {isBn ? 'সর্বোচ্চ ছাড়' : 'Highest Discount'}
+              </option>
+              <option value="lowest_price">{isBn ? 'সবচেয়ে কম দাম' : 'Lowest Price'}</option>
+              <option value="closing_soon">{isBn ? 'শীঘ্রই শেষ' : 'Closing Soon'}</option>
             </select>
           </div>
 
@@ -276,7 +281,7 @@ export default function MarketplacePage() {
               className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-soft-bg px-4 text-sm font-semibold text-dark-text transition hover:bg-slate-100"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              <span>Reset Filters</span>
+              <span>{isBn ? 'ফিল্টার রিসেট করুন' : 'Reset Filters'}</span>
             </button>
           </div>
         </div>
@@ -284,20 +289,20 @@ export default function MarketplacePage() {
         {(area !== 'All Areas' || category !== 'All Categories' || search) && (
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-xs text-dark-text/75">
             <SlidersHorizontal className="h-3.5 w-3.5 text-primary-green" aria-hidden="true" />
-            <span>Active filters:</span>
+            <span>{isBn ? 'সক্রিয় ফিল্টার:' : 'Active filters:'}</span>
             {area !== 'All Areas' && (
               <span className="rounded-full bg-fresh-green/10 px-2.5 py-0.5 font-semibold text-primary-green">
-                Area: {area}
+                {isBn ? `এলাকা: ${translateArea(area, lang)}` : `Area: ${area}`}
               </span>
             )}
             {category !== 'All Categories' && (
               <span className="rounded-full bg-fresh-green/10 px-2.5 py-0.5 font-semibold text-primary-green">
-                Category: {category}
+                {isBn ? `ক্যাটাগরি: ${translateCategory(category, lang)}` : `Category: ${category}`}
               </span>
             )}
             {search && (
               <span className="rounded-full bg-fresh-green/10 px-2.5 py-0.5 font-semibold text-primary-green">
-                Search: &ldquo;{search}&rdquo;
+                {isBn ? `অনুসন্ধান: "${search}"` : `Search: "${search}"`}
               </span>
             )}
           </div>
@@ -316,9 +321,13 @@ export default function MarketplacePage() {
         />
       ) : displayedFoods.length === 0 ? (
         <EmptyState
-          title="No matching food listings found"
-          description="Try selecting All Areas, clearing your search, or checking another category."
-          actionLabel="Reset Filters"
+          title={isBn ? 'কোনো খাবার পাওয়া যায়নি' : 'No matching food listings found'}
+          description={
+            isBn
+              ? 'সব এলাকা নির্বাচন করুন, অনুসন্ধান মুছুন অথবা অন্য ক্যাটাগরি দেখুন।'
+              : 'Try selecting All Areas, clearing your search, or checking another category.'
+          }
+          actionLabel={isBn ? 'ফিল্টার রিসেট করুন' : 'Reset Filters'}
           onAction={resetFilters}
         />
       ) : (
@@ -359,10 +368,12 @@ export default function MarketplacePage() {
                 className="inline-flex min-h-[42px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-dark-text transition hover:bg-soft-bg disabled:opacity-40"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                <span>Previous</span>
+                <span>{isBn ? 'আগের পৃষ্ঠা' : 'Previous'}</span>
               </button>
               <span className="text-sm font-semibold text-dark-text/80">
-                Page {safePage} of {totalPages}
+                {isBn
+                  ? `পৃষ্ঠা ${formatDigits(safePage, lang)} / ${formatDigits(totalPages, lang)}`
+                  : `Page ${String(safePage)} of ${String(totalPages)}`}
               </span>
               <button
                 type="button"
@@ -372,7 +383,7 @@ export default function MarketplacePage() {
                 }}
                 className="inline-flex min-h-[42px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-dark-text transition hover:bg-soft-bg disabled:opacity-40"
               >
-                <span>Next</span>
+                <span>{isBn ? 'পরের পৃষ্ঠা' : 'Next'}</span>
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
             </nav>

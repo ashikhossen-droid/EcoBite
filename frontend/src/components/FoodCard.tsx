@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, MapPin, Package, Store } from 'lucide-react';
-import { formatDhakaTime } from '../utils/format';
+import { useLanguage } from '../context/LanguageContext';
+import { formatBDT, formatDhakaTime } from '../utils/format';
+import { formatDigits, translateArea, translateCategory } from '../utils/i18n';
 import { CountdownTimer } from './CountdownTimer';
 import { DiscountBadge } from './DiscountBadge';
 
@@ -37,6 +39,7 @@ export interface FoodCardProps {
 }
 
 export function FoodCard({ food, nowMs, to }: FoodCardProps) {
+  const { lang, isBn } = useLanguage();
   const [imgSrc, setImgSrc] = useState<string>(food.imageUrl || LOCAL_FOOD_PLACEHOLDER);
 
   const savings = Math.max(0, food.originalPrice - food.currentPrice);
@@ -65,7 +68,7 @@ export function FoodCard({ food, nowMs, to }: FoodCardProps) {
           <DiscountBadge discountPercent={discountPercent} />
         </div>
         <span className="absolute top-3 right-3 rounded-full bg-white/95 px-2.5 py-1 text-xs font-medium text-dark-text shadow-xs">
-          {food.category}
+          {translateCategory(food.category, lang)}
         </span>
       </div>
 
@@ -81,7 +84,7 @@ export function FoodCard({ food, nowMs, to }: FoodCardProps) {
           </p>
           <p className="flex items-center gap-1.5 truncate">
             <MapPin className="h-4 w-4 shrink-0 text-dark-text/55" aria-hidden="true" />
-            <span className="truncate">{food.area}</span>
+            <span className="truncate">{translateArea(food.area, lang)}</span>
           </p>
         </div>
 
@@ -89,16 +92,20 @@ export function FoodCard({ food, nowMs, to }: FoodCardProps) {
           <div>
             <div className="flex items-baseline gap-2">
               <span className="text-xl font-bold text-primary-green">
-                ৳{food.currentPrice}
+                {formatBDT(food.currentPrice, lang)}
               </span>
               {savings > 0 && (
                 <span className="text-sm text-dark-text/50 line-through">
-                  ৳{food.originalPrice}
+                  {formatBDT(food.originalPrice, lang)}
                 </span>
               )}
             </div>
             {savings > 0 && (
-              <p className="text-xs font-semibold text-fresh-green">Save ৳{savings}</p>
+              <p className="text-xs font-semibold text-fresh-green">
+                {isBn
+                  ? `সাশ্রয় ${formatBDT(savings, lang)}`
+                  : `Save ${formatBDT(savings, lang)}`}
+              </p>
             )}
           </div>
 
@@ -108,22 +115,38 @@ export function FoodCard({ food, nowMs, to }: FoodCardProps) {
             }`}
           >
             <Package className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {isSoldOut ? 'Sold out' : `${String(food.quantityLeft)} left`}
+            {isSoldOut
+              ? isBn
+                ? 'স্টক শেষ'
+                : 'Sold out'
+              : isBn
+                ? `${formatDigits(food.quantityLeft, lang)}টি বাকি`
+                : `${String(food.quantityLeft)} left`}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <CountdownTimer closingTime={food.closingTime} nowMs={nowMs} />
           <span className="text-[11px] font-medium text-dark-text/60">
-            By {formatDhakaTime(food.closingTime)}
+            {isBn
+              ? `শেষ ${formatDhakaTime(food.closingTime, lang)}`
+              : `By ${formatDhakaTime(food.closingTime, lang)}`}
           </span>
         </div>
 
         {to && (
           <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-semibold text-primary-green">
-            <span>Cash on Pickup</span>
+            <span>{isBn ? 'দোকানে গিয়ে নগদ দিন' : 'Cash on Pickup'}</span>
             <span className="inline-flex items-center gap-1 transition-transform group-hover:translate-x-0.5">
-              <span>{isSoldOut ? 'View Details' : 'Reserve'}</span>
+              <span>
+                {isSoldOut
+                  ? isBn
+                    ? 'বিস্তারিত দেখুন'
+                    : 'View Details'
+                  : isBn
+                    ? 'রিজার্ভ করুন'
+                    : 'Reserve'}
+              </span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
           </div>

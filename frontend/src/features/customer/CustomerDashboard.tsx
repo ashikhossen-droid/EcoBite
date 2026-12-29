@@ -3,11 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Check, Copy, MapPin, ShoppingBag, Store, XCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { useNow } from '../../hooks/useNow';
 import { ApiServiceError } from '../../services/api';
 import { cancelOrder, getMyOrders } from '../../services/orders';
 import { Order } from '../../types';
 import { formatBDT, formatDhakaDateTime } from '../../utils/format';
+import { formatDigits, translateArea } from '../../utils/i18n';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { CountdownTimer } from '../../components/CountdownTimer';
 import { EmptyState } from '../../components/EmptyState';
@@ -17,6 +19,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 
 export default function CustomerDashboard() {
   const { user } = useAuth();
+  const { lang, isBn } = useLanguage();
   const navigate = useNavigate();
   const nowMs = useNow(1000);
 
@@ -54,12 +57,20 @@ export default function CustomerDashboard() {
     try {
       await navigator.clipboard.writeText(order.pickupCode);
       setCopiedId(order.id);
-      toast.success(`Pickup code ${order.pickupCode} copied.`);
+      toast.success(
+        isBn
+          ? `পিকআপ কোড ${order.pickupCode} কপি হয়েছে।`
+          : `Pickup code ${order.pickupCode} copied.`
+      );
       window.setTimeout(() => {
         setCopiedId((prev) => (prev === order.id ? null : prev));
       }, 2000);
     } catch {
-      toast.error('Unable to copy automatically. Please show the code directly.');
+      toast.error(
+        isBn
+          ? 'কপি করা যায়নি। অনুগ্রহ করে কোডটি সরাসরি দেখান।'
+          : 'Unable to copy automatically. Please show the code directly.'
+      );
     }
   };
 
@@ -68,7 +79,9 @@ export default function CustomerDashboard() {
     setIsCancelling(true);
     try {
       await cancelOrder(cancelTarget.id);
-      toast.success('Order cancelled and stock restored.');
+      toast.success(
+        isBn ? 'অর্ডার বাতিল হয়েছে ও স্টক পুনরায় যুক্ত হয়েছে।' : 'Order cancelled and stock restored.'
+      );
       setCancelTarget(null);
       await loadOrders();
     } catch (err) {
@@ -85,9 +98,12 @@ export default function CustomerDashboard() {
       {/* Header */}
       <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-dark-text">Customer Dashboard</h1>
+          <h1 className="text-2xl font-bold text-dark-text">
+            {isBn ? 'ক্রেতা ড্যাশবোর্ড' : 'Customer Dashboard'}
+          </h1>
           <p className="text-sm text-dark-text/75">
-            Signed in as <strong>{user?.name}</strong> ({user?.area})
+            {isBn ? 'লগইন: ' : 'Signed in as '}
+            <strong>{user?.name}</strong> ({user ? translateArea(user.area, lang) : ''})
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -97,7 +113,7 @@ export default function CustomerDashboard() {
             className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-primary-green px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-green/90"
           >
             <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-            <span>Browse Deals</span>
+            <span>{isBn ? 'ডিল দেখুন' : 'Browse Deals'}</span>
           </Link>
         </div>
       </div>
@@ -121,7 +137,9 @@ export default function CustomerDashboard() {
               : 'text-dark-text/75 hover:bg-soft-bg'
           }`}
         >
-          Active Orders ({activeOrders.length})
+          {isBn
+            ? `সক্রিয় অর্ডার (${formatDigits(activeOrders.length, lang)})`
+            : `Active Orders (${String(activeOrders.length)})`}
         </button>
         <button
           type="button"
@@ -136,7 +154,9 @@ export default function CustomerDashboard() {
               : 'text-dark-text/75 hover:bg-soft-bg'
           }`}
         >
-          Order History ({historyOrders.length})
+          {isBn
+            ? `অর্ডার ইতিহাস (${formatDigits(historyOrders.length, lang)})`
+            : `Order History (${String(historyOrders.length)})`}
         </button>
       </div>
 
@@ -153,14 +173,24 @@ export default function CustomerDashboard() {
       ) : visibleOrders.length === 0 ? (
         <EmptyState
           title={
-            activeTab === 'active' ? 'No active reservations' : 'No past orders yet'
+            activeTab === 'active'
+              ? isBn
+                ? 'কোনো সক্রিয় রিজার্ভেশন নেই'
+                : 'No active reservations'
+              : isBn
+                ? 'এখনো কোনো পূর্ববর্তী অর্ডার নেই'
+                : 'No past orders yet'
           }
           description={
             activeTab === 'active'
-              ? 'Reserve a closing-time deal from the marketplace to get your 6-digit pickup code.'
-              : 'Completed, cancelled, and expired orders will appear here.'
+              ? isBn
+                ? '৬ সংখ্যার পিকআপ কোড পেতে মার্কেটপ্লেস থেকে খাবার রিজার্ভ করুন।'
+                : 'Reserve a closing-time deal from the marketplace to get your 6-digit pickup code.'
+              : isBn
+                ? 'সম্পন্ন, বাতিল বা মেয়াদোত্তীর্ণ অর্ডার এখানে দেখা যাবে।'
+                : 'Completed, cancelled, and expired orders will appear here.'
           }
-          actionLabel="Explore Marketplace"
+          actionLabel={isBn ? 'মার্কেটপ্লেস দেখুন' : 'Explore Marketplace'}
           onAction={() => {
             navigate('/marketplace');
           }}
@@ -187,7 +217,10 @@ export default function CustomerDashboard() {
                     </div>
 
                     <h2 className="text-xl font-bold text-dark-text">
-                      <Link to={`/foods/${order.foodId}`} className="hover:text-primary-green hover:underline">
+                      <Link
+                        to={`/foods/${order.foodId}`}
+                        className="hover:text-primary-green hover:underline"
+                      >
                         {order.foodName}
                       </Link>
                     </h2>
@@ -196,7 +229,7 @@ export default function CustomerDashboard() {
                       <p className="flex items-center gap-1.5">
                         <Store className="h-4 w-4 shrink-0 text-fresh-green" aria-hidden="true" />
                         <span>
-                          {order.restaurantName} ({order.area})
+                          {order.restaurantName} ({translateArea(order.area, lang)})
                         </span>
                       </p>
                       <p className="flex items-center gap-1.5">
@@ -208,20 +241,27 @@ export default function CustomerDashboard() {
                     {/* Price Snapshot */}
                     <div className="flex flex-wrap gap-x-5 gap-y-1 rounded-xl bg-soft-bg px-3.5 py-2.5 text-sm">
                       <span>
-                        Qty: <strong>{order.quantity}</strong>
+                        {isBn ? 'পরিমাণ: ' : 'Qty: '}
+                        <strong>{formatDigits(order.quantity, lang)}</strong>
                       </span>
                       <span>
-                        Snapshot price: <strong>{formatBDT(order.unitPriceSnapshot)}</strong>/unit
+                        {isBn ? 'লক করা দাম: ' : 'Snapshot price: '}
+                        <strong>{formatBDT(order.unitPriceSnapshot, lang)}</strong>
+                        {isBn ? '/টি' : '/unit'}
                       </span>
                       <span>
-                        Total (Cash on Pickup):{' '}
-                        <strong className="text-primary-green">{formatBDT(order.totalPrice)}</strong>
+                        {isBn ? 'মোট (দোকানে নগদ): ' : 'Total (Cash on Pickup): '}
+                        <strong className="text-primary-green">
+                          {formatBDT(order.totalPrice, lang)}
+                        </strong>
                       </span>
                     </div>
 
                     <p className="text-xs text-dark-text/65">
-                      Reserved: {formatDhakaDateTime(order.createdAt)} • Pickup before:{' '}
-                      {formatDhakaDateTime(order.closingTime)}
+                      {isBn ? 'রিজার্ভ সময়: ' : 'Reserved: '}
+                      {formatDhakaDateTime(order.createdAt, lang)} •{' '}
+                      {isBn ? 'পিকআপের শেষ সময়: ' : 'Pickup before: '}
+                      {formatDhakaDateTime(order.closingTime, lang)}
                     </p>
                   </div>
 
@@ -230,11 +270,11 @@ export default function CustomerDashboard() {
                     {order.status === 'CONFIRMED' && order.pickupCode && (
                       <div className="rounded-xl border-2 border-dashed border-fresh-green/50 bg-soft-bg px-5 py-3 text-center">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-dark-text/65">
-                          Pickup Code
+                          {isBn ? 'পিকআপ কোড' : 'Pickup Code'}
                         </p>
                         <p
                           aria-label="Pickup code"
-                          className="mt-0.5 font-mono text-3xl font-bold tracking-[0.25em] text-primary-green select-all"
+                          className="mt-0.5 select-all font-mono text-3xl font-bold tracking-[0.25em] text-primary-green"
                         >
                           {order.pickupCode}
                         </p>
@@ -248,12 +288,12 @@ export default function CustomerDashboard() {
                           {copiedId === order.id ? (
                             <>
                               <Check className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
-                              <span>Copied</span>
+                              <span>{isBn ? 'কপি হয়েছে' : 'Copied'}</span>
                             </>
                           ) : (
                             <>
                               <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>Copy Code</span>
+                              <span>{isBn ? 'কোড কপি করুন' : 'Copy Code'}</span>
                             </>
                           )}
                         </button>
@@ -269,7 +309,7 @@ export default function CustomerDashboard() {
                         className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100"
                       >
                         <XCircle className="h-4 w-4" aria-hidden="true" />
-                        <span>Cancel Order</span>
+                        <span>{isBn ? 'অর্ডার বাতিল করুন' : 'Cancel Order'}</span>
                       </button>
                     )}
                   </div>
@@ -290,20 +330,31 @@ export default function CustomerDashboard() {
         }}
         isSubmitting={isCancelling}
         tone="danger"
-        title="Cancel Reservation?"
+        title={isBn ? 'রিজার্ভেশন বাতিল করবেন?' : 'Cancel Reservation?'}
         description={
           cancelTarget ? (
             <p>
-              Cancel your reservation for{' '}
-              <strong>
-                {cancelTarget.quantity} × {cancelTarget.foodName}
-              </strong>
-              ? This will release the items back to the marketplace.
+              {isBn ? (
+                <>
+                  <strong>
+                    {formatDigits(cancelTarget.quantity, lang)} × {cancelTarget.foodName}
+                  </strong>
+                  -এর রিজার্ভেশন বাতিল করবেন? এতে খাবারগুলো মার্কেটপ্লেসে ফিরে যাবে।
+                </>
+              ) : (
+                <>
+                  Cancel your reservation for{' '}
+                  <strong>
+                    {cancelTarget.quantity} × {cancelTarget.foodName}
+                  </strong>
+                  ? This will release the items back to the marketplace.
+                </>
+              )}
             </p>
           ) : null
         }
-        confirmLabel="Yes, Cancel Order"
-        cancelLabel="Keep Order"
+        confirmLabel={isBn ? 'হ্যাঁ, বাতিল করুন' : 'Yes, Cancel Order'}
+        cancelLabel={isBn ? 'অর্ডার রাখুন' : 'Keep Order'}
       />
     </div>
   );

@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { useNow } from '../../hooks/useNow';
 import { ApiServiceError } from '../../services/api';
 import {
@@ -22,6 +23,7 @@ import {
 } from '../../services/ngo';
 import { Donation, NgoStats } from '../../types';
 import { formatDhakaDateTime } from '../../utils/format';
+import { formatDigits, translateArea } from '../../utils/i18n';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { CountdownTimer } from '../../components/CountdownTimer';
 import { EmptyState } from '../../components/EmptyState';
@@ -31,6 +33,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 
 export default function NgoDashboard() {
   const { user } = useAuth();
+  const { lang, isBn } = useLanguage();
   const nowMs = useNow(1000);
   const isVerified = Boolean(user?.verified);
 
@@ -79,7 +82,11 @@ export default function NgoDashboard() {
     setBusyId(don.id);
     try {
       await acceptNgoDonation(don.id);
-      toast.success('Donation accepted! Collect before safe-until deadline.');
+      toast.success(
+        isBn
+          ? 'অনুদান গৃহীত হয়েছে! নিরাপদ সময়ের আগেই সংগ্রহ করুন।'
+          : 'Donation accepted! Collect before safe-until deadline.'
+      );
       setActiveTab('accepted');
       await loadAll();
     } catch (err) {
@@ -94,7 +101,11 @@ export default function NgoDashboard() {
     setBusyId(don.id);
     try {
       await rejectNgoDonation(don.id);
-      toast.success('Donation hidden for your organization.');
+      toast.success(
+        isBn
+          ? 'আপনার সংস্থার জন্য অনুদানটি সরানো হয়েছে।'
+          : 'Donation hidden for your organization.'
+      );
       await loadAll();
     } catch (err) {
       toast.error(err instanceof ApiServiceError ? err.message : 'Unable to reject donation.');
@@ -108,7 +119,9 @@ export default function NgoDashboard() {
     setIsReceiving(true);
     try {
       await receiveNgoDonation(receiveTarget.id);
-      toast.success('Food marked as received! Impact updated.');
+      toast.success(
+        isBn ? 'খাবার সংগৃহীত হিসেবে চিহ্নিত হয়েছে!' : 'Food marked as received! Impact updated.'
+      );
       setReceiveTarget(null);
       setActiveTab('history');
       await loadAll();
@@ -121,6 +134,8 @@ export default function NgoDashboard() {
     }
   };
 
+  const areaDisplay = user ? translateArea(user.area, lang) : '';
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
       {/* Pending Verification Banner */}
@@ -131,10 +146,13 @@ export default function NgoDashboard() {
         >
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-dark-text" aria-hidden="true" />
           <div>
-            <p className="text-sm font-bold">Pending Admin Verification</p>
+            <p className="text-sm font-bold">
+              {isBn ? 'অ্যাডমিন অনুমোদনের অপেক্ষায়' : 'Pending Admin Verification'}
+            </p>
             <p className="text-sm text-dark-text/85">
-              Your NGO account is awaiting verification. Accepting surplus food donations is
-              disabled until an EcoBite admin approves your organization.
+              {isBn
+                ? 'আপনার এনজিও অ্যাকাউন্ট অনুমোদনের অপেক্ষায় রয়েছে। অনুমোদন না হওয়া পর্যন্ত অনুদান গ্রহণ করা যাবে না।'
+                : 'Your NGO account is awaiting verification. Accepting surplus food donations is disabled until an EcoBite admin approves your organization.'}
             </p>
           </div>
         </div>
@@ -144,11 +162,14 @@ export default function NgoDashboard() {
       <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-dark-text">NGO Dashboard</h1>
+            <h1 className="text-2xl font-bold text-dark-text">
+              {isBn ? 'এনজিও ড্যাশবোর্ড' : 'NGO Dashboard'}
+            </h1>
             <StatusBadge status={isVerified ? 'VERIFIED' : 'UNVERIFIED'} />
           </div>
           <p className="text-sm text-dark-text/75">
-            {user?.name} • Serving <strong>{user?.area}</strong>
+            {user?.name} • {isBn ? 'এলাকা: ' : 'Serving '}
+            <strong>{areaDisplay}</strong>
           </p>
         </div>
       </div>
@@ -171,25 +192,35 @@ export default function NgoDashboard() {
         <>
           <section aria-label="NGO Impact Summary" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-              <p className="text-xs font-semibold text-dark-text/65">Available in {user?.area}</p>
+              <p className="text-xs font-semibold text-dark-text/65">
+                {isBn ? `${areaDisplay} এলাকায় উন্মুক্ত` : `Available in ${areaDisplay}`}
+              </p>
               <p className="mt-1 text-2xl font-bold text-fresh-green">
-                {stats?.availableCount ?? 0}
+                {formatDigits(stats?.availableCount ?? 0, lang)}
               </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-              <p className="text-xs font-semibold text-dark-text/65">Accepted Pickups</p>
-              <p className="mt-1 text-2xl font-bold text-dark-text">{stats?.acceptedCount ?? 0}</p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-              <p className="text-xs font-semibold text-dark-text/65">Completed Receipts</p>
-              <p className="mt-1 text-2xl font-bold text-primary-green">
-                {stats?.receivedCount ?? 0}
+              <p className="text-xs font-semibold text-dark-text/65">
+                {isBn ? 'গৃহীত পিকআপ' : 'Accepted Pickups'}
+              </p>
+              <p className="mt-1 text-2xl font-bold text-dark-text">
+                {formatDigits(stats?.acceptedCount ?? 0, lang)}
               </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-              <p className="text-xs font-semibold text-dark-text/65">Meals Distributed</p>
+              <p className="text-xs font-semibold text-dark-text/65">
+                {isBn ? 'সংগৃহীত অনুদান' : 'Completed Receipts'}
+              </p>
               <p className="mt-1 text-2xl font-bold text-primary-green">
-                {stats?.mealsDistributed ?? 0}
+                {formatDigits(stats?.receivedCount ?? 0, lang)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+              <p className="text-xs font-semibold text-dark-text/65">
+                {isBn ? 'বিতরণকৃত খাবার' : 'Meals Distributed'}
+              </p>
+              <p className="mt-1 text-2xl font-bold text-primary-green">
+                {formatDigits(stats?.mealsDistributed ?? 0, lang)}
               </p>
             </div>
           </section>
@@ -213,7 +244,9 @@ export default function NgoDashboard() {
                   : 'text-dark-text/75 hover:bg-soft-bg'
               }`}
             >
-              Available ({available.length})
+              {isBn
+                ? `উপলব্ধ (${formatDigits(available.length, lang)})`
+                : `Available (${String(available.length)})`}
             </button>
             <button
               type="button"
@@ -228,7 +261,9 @@ export default function NgoDashboard() {
                   : 'text-dark-text/75 hover:bg-soft-bg'
               }`}
             >
-              Accepted ({accepted.length})
+              {isBn
+                ? `গৃহীত (${formatDigits(accepted.length, lang)})`
+                : `Accepted (${String(accepted.length)})`}
             </button>
             <button
               type="button"
@@ -243,7 +278,9 @@ export default function NgoDashboard() {
                   : 'text-dark-text/75 hover:bg-soft-bg'
               }`}
             >
-              History ({history.length})
+              {isBn
+                ? `ইতিহাস (${formatDigits(history.length, lang)})`
+                : `History (${String(history.length)})`}
             </button>
           </div>
 
@@ -252,14 +289,22 @@ export default function NgoDashboard() {
             <EmptyState
               title={
                 activeTab === 'available'
-                  ? `No pending donations in ${user?.area ?? 'your area'}`
+                  ? isBn
+                    ? `${areaDisplay} এলাকায় কোনো অনুদান অফার নেই`
+                    : `No pending donations in ${user?.area ?? 'your area'}`
                   : activeTab === 'accepted'
-                    ? 'No accepted pickups pending collection'
-                    : 'No donation history yet'
+                    ? isBn
+                      ? 'সংগ্রহের অপেক্ষায় কোনো অনুদান নেই'
+                      : 'No accepted pickups pending collection'
+                    : isBn
+                      ? 'এখনো কোনো অনুদান ইতিহাস নেই'
+                      : 'No donation history yet'
               }
               description={
                 activeTab === 'available'
-                  ? 'When verified restaurants in your area donate surplus food, offers appear here.'
+                  ? isBn
+                    ? 'আপনার এলাকার যাচাইকৃত রেস্তোরাঁগুলো উদ্বৃত্ত খাবার দান করলে এখানে দেখা যাবে।'
+                    : 'When verified restaurants in your area donate surplus food, offers appear here.'
                   : undefined
               }
             />
@@ -281,7 +326,7 @@ export default function NgoDashboard() {
                           <CountdownTimer
                             closingTime={don.safeUntil}
                             nowMs={nowMs}
-                            prefix="Safe until"
+                            prefix={isBn ? 'নিরাপদ সময়' : 'Safe until'}
                           />
                         )}
                       </div>
@@ -295,13 +340,16 @@ export default function NgoDashboard() {
                         <p className="flex items-center gap-1.5">
                           <Package className="h-4 w-4 text-primary-green" aria-hidden="true" />
                           <span>
-                            Quantity: <strong>{don.quantity} portions</strong>
+                            {isBn ? 'পরিমাণ: ' : 'Quantity: '}
+                            <strong>
+                              {formatDigits(don.quantity, lang)} {isBn ? 'টি অংশ' : 'portions'}
+                            </strong>
                           </span>
                         </p>
                         <p className="flex items-center gap-1.5">
                           <Store className="h-4 w-4 text-fresh-green" aria-hidden="true" />
                           <span>
-                            {don.restaurantName} ({don.area})
+                            {don.restaurantName} ({translateArea(don.area, lang)})
                           </span>
                         </p>
                         <p className="flex items-center gap-1.5">
@@ -311,9 +359,12 @@ export default function NgoDashboard() {
                       </div>
 
                       <p className="text-xs text-dark-text/60">
-                        Safe until: {formatDhakaDateTime(don.safeUntil)}
+                        {isBn ? 'নিরাপদ খাওয়ার শেষ: ' : 'Safe until: '}
+                        {formatDhakaDateTime(don.safeUntil, lang)}
                         {don.receivedAt
-                          ? ` • Received: ${formatDhakaDateTime(don.receivedAt)}`
+                          ? isBn
+                            ? ` • সংগৃহীত: ${formatDhakaDateTime(don.receivedAt, lang)}`
+                            : ` • Received: ${formatDhakaDateTime(don.receivedAt, lang)}`
                           : ''}
                       </p>
                     </div>
@@ -330,7 +381,7 @@ export default function NgoDashboard() {
                             className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg bg-primary-green px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-green/90 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             <Check className="h-4 w-4" aria-hidden="true" />
-                            <span>Accept</span>
+                            <span>{isBn ? 'গ্রহণ করুন' : 'Accept'}</span>
                           </button>
                           <button
                             type="button"
@@ -341,7 +392,7 @@ export default function NgoDashboard() {
                             className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
                           >
                             <X className="h-4 w-4" aria-hidden="true" />
-                            <span>Reject</span>
+                            <span>{isBn ? 'ফিরিয়ে দিন' : 'Reject'}</span>
                           </button>
                         </>
                       )}
@@ -355,7 +406,7 @@ export default function NgoDashboard() {
                           className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg bg-primary-green px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-green/90"
                         >
                           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                          <span>Confirm Food Received</span>
+                          <span>{isBn ? 'খাবার গ্রহণ নিশ্চিত করুন' : 'Confirm Food Received'}</span>
                         </button>
                       )}
                     </div>
@@ -376,19 +427,31 @@ export default function NgoDashboard() {
           void handleConfirmReceive();
         }}
         isSubmitting={isReceiving}
-        title="Confirm Food Received"
+        title={isBn ? 'খাবার গ্রহণ নিশ্চিত করুন' : 'Confirm Food Received'}
         description={
           receiveTarget ? (
             <p>
-              Confirm that your team has collected{' '}
-              <strong>
-                {receiveTarget.quantity} portions of {receiveTarget.foodName}
-              </strong>{' '}
-              from <strong>{receiveTarget.restaurantName}</strong>?
+              {isBn ? (
+                <>
+                  আপনি কি নিশ্চিত যে <strong>{receiveTarget.restaurantName}</strong> থেকে{' '}
+                  <strong>
+                    {formatDigits(receiveTarget.quantity, lang)}টি {receiveTarget.foodName}
+                  </strong>{' '}
+                  সংগ্রহ করেছেন?
+                </>
+              ) : (
+                <>
+                  Confirm that your team has collected{' '}
+                  <strong>
+                    {receiveTarget.quantity} portions of {receiveTarget.foodName}
+                  </strong>{' '}
+                  from <strong>{receiveTarget.restaurantName}</strong>?
+                </>
+              )}
             </p>
           ) : null
         }
-        confirmLabel="Confirm Received"
+        confirmLabel={isBn ? 'সংগ্রহ নিশ্চিত করুন' : 'Confirm Received'}
       />
     </div>
   );

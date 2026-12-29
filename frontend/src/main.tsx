@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider } from './context/AuthContext';
+import { LanguageProvider } from './context/LanguageContext';
 import App from './App';
 import './index.css';
 
@@ -15,12 +16,14 @@ if (!rootEl) {
 createRoot(rootEl).render(
   <StrictMode>
     <ErrorBoundary>
-      <BrowserRouter>
-        <AuthProvider>
-          <App />
-          <Toaster position="top-right" containerStyle={{ top: 72 }} />
-        </AuthProvider>
-      </BrowserRouter>
+      <LanguageProvider>
+        <BrowserRouter>
+          <AuthProvider>
+            <App />
+            <Toaster position="top-right" containerStyle={{ top: 72 }} />
+          </AuthProvider>
+        </BrowserRouter>
+      </LanguageProvider>
     </ErrorBoundary>
   </StrictMode>
 );

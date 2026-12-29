@@ -10,6 +10,7 @@ import {
   TrendingDown,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { ApiServiceError } from '../../services/api';
 import {
   getAdminDonations,
@@ -23,6 +24,7 @@ import {
 } from '../../services/admin';
 import { AdminStats, Donation, Order, PricingLog, User } from '../../types';
 import { formatBDT, formatDhakaDateTime } from '../../utils/format';
+import { formatDigits, translateArea, translateRole } from '../../utils/i18n';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
@@ -33,6 +35,7 @@ type AdminTab = 'verifications' | 'users' | 'orders' | 'donations' | 'pricing';
 
 export default function AdminDashboard() {
   const { user: currentUser } = useAuth();
+  const { lang, isBn } = useLanguage();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('verifications');
   const [stats, setStats] = useState<AdminStats | null>(null);
@@ -83,7 +86,9 @@ export default function AdminDashboard() {
     setBusyId(target.id);
     try {
       await verifyAccount(target.id);
-      toast.success(`${target.name} has been verified.`);
+      toast.success(
+        isBn ? `${target.name} অনুমোদিত হয়েছে।` : `${target.name} has been verified.`
+      );
       await loadAll();
     } catch (err) {
       toast.error(err instanceof ApiServiceError ? err.message : 'Verification failed.');
@@ -98,7 +103,9 @@ export default function AdminDashboard() {
     try {
       await updateUserStatus(statusTarget.target.id, statusTarget.nextStatus);
       toast.success(
-        `${statusTarget.target.name} is now ${statusTarget.nextStatus.toLowerCase()}.`
+        isBn
+          ? `${statusTarget.target.name}-এর অবস্থা আপডেট হয়েছে।`
+          : `${statusTarget.target.name} is now ${statusTarget.nextStatus.toLowerCase()}.`
       );
       setStatusTarget(null);
       await loadAll();
@@ -110,11 +117,15 @@ export default function AdminDashboard() {
   };
 
   const tabs: { id: AdminTab; label: string; count: number }[] = [
-    { id: 'verifications', label: 'Pending Verifications', count: pendingUsers.length },
-    { id: 'users', label: 'Users', count: users.length },
-    { id: 'orders', label: 'Orders', count: orders.length },
-    { id: 'donations', label: 'Donations', count: donations.length },
-    { id: 'pricing', label: 'Pricing Logs', count: pricingLogs.length },
+    {
+      id: 'verifications',
+      label: isBn ? 'অপেক্ষমাণ অনুমোদন' : 'Pending Verifications',
+      count: pendingUsers.length,
+    },
+    { id: 'users', label: isBn ? 'ব্যবহারকারী' : 'Users', count: users.length },
+    { id: 'orders', label: isBn ? 'অর্ডার' : 'Orders', count: orders.length },
+    { id: 'donations', label: isBn ? 'অনুদান' : 'Donations', count: donations.length },
+    { id: 'pricing', label: isBn ? 'প্রাইসিং লগস' : 'Pricing Logs', count: pricingLogs.length },
   ];
 
   return (
@@ -122,12 +133,16 @@ export default function AdminDashboard() {
       {/* Header */}
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-dark-text">Admin Dashboard</h1>
+          <h1 className="text-2xl font-bold text-dark-text">
+            {isBn ? 'অ্যাডমিন ড্যাশবোর্ড' : 'Admin Dashboard'}
+          </h1>
           <p className="text-sm text-dark-text/75">
-            Platform governance, verifications, user safety, and dynamic pricing audit logs.
+            {isBn
+              ? 'প্ল্যাটফর্ম তদারকি, অনুমোদন, ব্যবহারকারী নিরাপত্তা এবং ডায়নামিক প্রাইসিং লগ।'
+              : 'Platform governance, verifications, user safety, and dynamic pricing audit logs.'}
           </p>
         </div>
-        <StatusBadge status="ACTIVE" label="ADMIN" />
+        <StatusBadge status="ACTIVE" label={isBn ? 'অ্যাডমিন' : 'ADMIN'} />
       </div>
 
       {isLoading ? (
@@ -148,29 +163,43 @@ export default function AdminDashboard() {
           {/* KPIs */}
           <section aria-label="Platform Statistics" className="grid grid-cols-2 gap-4 lg:grid-cols-5">
             <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-              <p className="text-xs font-semibold text-dark-text/65">Total Users</p>
-              <p className="mt-1 text-2xl font-bold text-dark-text">{stats?.totalUsers ?? 0}</p>
-            </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-              <p className="text-xs font-semibold text-dark-text/65">Verified Restaurants</p>
-              <p className="mt-1 text-2xl font-bold text-primary-green">
-                {stats?.verifiedRestaurants ?? 0}
+              <p className="text-xs font-semibold text-dark-text/65">
+                {isBn ? 'মোট ব্যবহারকারী' : 'Total Users'}
+              </p>
+              <p className="mt-1 text-2xl font-bold text-dark-text">
+                {formatDigits(stats?.totalUsers ?? 0, lang)}
               </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-              <p className="text-xs font-semibold text-dark-text/65">Verified NGOs</p>
+              <p className="text-xs font-semibold text-dark-text/65">
+                {isBn ? 'যাচাইকৃত রেস্তোরাঁ' : 'Verified Restaurants'}
+              </p>
               <p className="mt-1 text-2xl font-bold text-primary-green">
-                {stats?.verifiedNgos ?? 0}
+                {formatDigits(stats?.verifiedRestaurants ?? 0, lang)}
               </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-              <p className="text-xs font-semibold text-dark-text/65">Total Orders</p>
-              <p className="mt-1 text-2xl font-bold text-dark-text">{stats?.totalOrders ?? 0}</p>
+              <p className="text-xs font-semibold text-dark-text/65">
+                {isBn ? 'যাচাইকৃত এনজিও' : 'Verified NGOs'}
+              </p>
+              <p className="mt-1 text-2xl font-bold text-primary-green">
+                {formatDigits(stats?.verifiedNgos ?? 0, lang)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+              <p className="text-xs font-semibold text-dark-text/65">
+                {isBn ? 'মোট অর্ডার' : 'Total Orders'}
+              </p>
+              <p className="mt-1 text-2xl font-bold text-dark-text">
+                {formatDigits(stats?.totalOrders ?? 0, lang)}
+              </p>
             </div>
             <div className="col-span-2 rounded-xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-1">
-              <p className="text-xs font-semibold text-dark-text/65">Completed Donations</p>
+              <p className="text-xs font-semibold text-dark-text/65">
+                {isBn ? 'সম্পন্ন অনুদান' : 'Completed Donations'}
+              </p>
               <p className="mt-1 text-2xl font-bold text-fresh-green">
-                {stats?.completedDonations ?? 0}
+                {formatDigits(stats?.completedDonations ?? 0, lang)}
               </p>
             </div>
           </section>
@@ -196,7 +225,7 @@ export default function AdminDashboard() {
                     : 'text-dark-text/75 hover:bg-soft-bg'
                 }`}
               >
-                {t.label} ({t.count})
+                {t.label} ({formatDigits(t.count, lang)})
               </button>
             ))}
           </div>
@@ -205,8 +234,12 @@ export default function AdminDashboard() {
           {activeTab === 'verifications' &&
             (pendingUsers.length === 0 ? (
               <EmptyState
-                title="No pending verifications"
-                description="All registered restaurants and NGOs have been reviewed."
+                title={isBn ? 'কোনো অপেক্ষমাণ আবেদন নেই' : 'No pending verifications'}
+                description={
+                  isBn
+                    ? 'সকল নিবন্ধিত রেস্তোরাঁ ও এনজিও যাচাই সম্পন্ন হয়েছে।'
+                    : 'All registered restaurants and NGOs have been reviewed.'
+                }
               />
             ) : (
               <div className="space-y-3">
@@ -218,13 +251,13 @@ export default function AdminDashboard() {
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-full bg-primary-green/10 px-2.5 py-0.5 text-xs font-bold text-primary-green">
-                          {u.role}
+                          {translateRole(u.role, lang)}
                         </span>
                         <StatusBadge status="UNVERIFIED" />
                       </div>
                       <h2 className="text-lg font-bold text-dark-text">{u.name}</h2>
                       <p className="text-sm text-dark-text/75">
-                        {u.email} • {u.phone} • <strong>{u.area}</strong>
+                        {u.email} • {u.phone} • <strong>{translateArea(u.area, lang)}</strong>
                       </p>
                       {u.address && <p className="text-xs text-dark-text/65">{u.address}</p>}
                     </div>
@@ -237,7 +270,15 @@ export default function AdminDashboard() {
                       className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-lg bg-primary-green px-5 py-2 text-sm font-semibold text-white transition hover:bg-primary-green/90 disabled:opacity-50"
                     >
                       <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                      <span>{busyId === u.id ? 'Verifying...' : 'Verify Account'}</span>
+                      <span>
+                        {busyId === u.id
+                          ? isBn
+                            ? 'অনুমোদন হচ্ছে...'
+                            : 'Verifying...'
+                          : isBn
+                            ? 'অনুমোদন দিন'
+                            : 'Verify Account'}
+                      </span>
                     </button>
                   </article>
                 ))}
@@ -247,7 +288,7 @@ export default function AdminDashboard() {
           {/* Tab 2: Users */}
           {activeTab === 'users' &&
             (users.length === 0 ? (
-              <EmptyState title="No users found" />
+              <EmptyState title={isBn ? 'কোনো ব্যবহারকারী নেই' : 'No users found'} />
             ) : (
               <>
                 <div className="space-y-3 md:hidden">
@@ -263,7 +304,8 @@ export default function AdminDashboard() {
                           <div>
                             <h3 className="font-bold text-dark-text">{u.name}</h3>
                             <p className="text-xs text-dark-text/70">
-                              {u.email} • {u.role} • {u.area}
+                              {u.email} • {translateRole(u.role, lang)} •{' '}
+                              {translateArea(u.area, lang)}
                             </p>
                           </div>
                           <StatusBadge status={u.status} />
@@ -285,12 +327,20 @@ export default function AdminDashboard() {
                             {u.status === 'ACTIVE' ? (
                               <>
                                 <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>{isSelf ? 'Current Admin' : 'Suspend'}</span>
+                                <span>
+                                  {isSelf
+                                    ? isBn
+                                      ? 'বর্তমান অ্যাডমিন'
+                                      : 'Current Admin'
+                                    : isBn
+                                      ? 'স্থগিত করুন'
+                                      : 'Suspend'}
+                                </span>
                               </>
                             ) : (
                               <>
                                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Activate</span>
+                                <span>{isBn ? 'সক্রিয় করুন' : 'Activate'}</span>
                               </>
                             )}
                           </button>
@@ -304,12 +354,12 @@ export default function AdminDashboard() {
                   <table className="w-full border-collapse text-left text-sm">
                     <thead>
                       <tr className="border-b border-slate-200 bg-soft-bg text-xs font-semibold uppercase tracking-wide text-dark-text/70">
-                        <th className="p-3.5">User</th>
-                        <th className="p-3.5">Role</th>
-                        <th className="p-3.5">Area</th>
-                        <th className="p-3.5">Verification</th>
-                        <th className="p-3.5">Status</th>
-                        <th className="p-3.5 text-right">Action</th>
+                        <th className="p-3.5">{isBn ? 'ব্যবহারকারী' : 'User'}</th>
+                        <th className="p-3.5">{isBn ? 'ভূমিকা' : 'Role'}</th>
+                        <th className="p-3.5">{isBn ? 'এলাকা' : 'Area'}</th>
+                        <th className="p-3.5">{isBn ? 'যাচাই' : 'Verification'}</th>
+                        <th className="p-3.5">{isBn ? 'অবস্থা' : 'Status'}</th>
+                        <th className="p-3.5 text-right">{isBn ? 'পদক্ষেপ' : 'Action'}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -322,8 +372,8 @@ export default function AdminDashboard() {
                               <p className="font-semibold text-dark-text">{u.name}</p>
                               <p className="text-xs text-dark-text/65">{u.email}</p>
                             </td>
-                            <td className="p-3.5 font-semibold">{u.role}</td>
-                            <td className="p-3.5">{u.area}</td>
+                            <td className="p-3.5 font-semibold">{translateRole(u.role, lang)}</td>
+                            <td className="p-3.5">{translateArea(u.area, lang)}</td>
                             <td className="p-3.5">
                               <StatusBadge status={u.verified ? 'VERIFIED' : 'UNVERIFIED'} />
                             </td>
@@ -346,12 +396,20 @@ export default function AdminDashboard() {
                                 {u.status === 'ACTIVE' ? (
                                   <>
                                     <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-                                    <span>{isSelf ? 'Current Admin' : 'Suspend'}</span>
+                                    <span>
+                                      {isSelf
+                                        ? isBn
+                                          ? 'বর্তমান অ্যাডমিন'
+                                          : 'Current Admin'
+                                        : isBn
+                                          ? 'স্থগিত করুন'
+                                          : 'Suspend'}
+                                    </span>
                                   </>
                                 ) : (
                                   <>
                                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                    <span>Activate</span>
+                                    <span>{isBn ? 'সক্রিয় করুন' : 'Activate'}</span>
                                   </>
                                 )}
                               </button>
@@ -368,7 +426,7 @@ export default function AdminDashboard() {
           {/* Tab 3: Orders Viewer */}
           {activeTab === 'orders' &&
             (orders.length === 0 ? (
-              <EmptyState title="No platform orders yet" />
+              <EmptyState title={isBn ? 'কোনো অর্ডার নেই' : 'No platform orders yet'} />
             ) : (
               <div className="space-y-3">
                 {orders.map((o) => (
@@ -380,22 +438,24 @@ export default function AdminDashboard() {
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusBadge status={o.status} />
                         <span className="text-xs text-dark-text/60">
-                          {formatDhakaDateTime(o.createdAt)}
+                          {formatDhakaDateTime(o.createdAt, lang)}
                         </span>
                       </div>
                       <h3 className="flex items-center gap-2 text-base font-bold text-dark-text">
                         <ClipboardList className="h-4 w-4 text-primary-green" aria-hidden="true" />
                         <span>
-                          {o.foodName} ({o.quantity} × {formatBDT(o.unitPriceSnapshot)})
+                          {o.foodName} ({formatDigits(o.quantity, lang)} ×{' '}
+                          {formatBDT(o.unitPriceSnapshot, lang)})
                         </span>
                       </h3>
                       <p className="text-sm text-dark-text/75">
-                        Customer: <strong>{o.customerName}</strong> • Restaurant:{' '}
-                        <strong>{o.restaurantName}</strong> ({o.area})
+                        {isBn ? 'ক্রেতা: ' : 'Customer: '}
+                        <strong>{o.customerName}</strong> • {isBn ? 'রেস্তোরাঁ: ' : 'Restaurant: '}
+                        <strong>{o.restaurantName}</strong> ({translateArea(o.area, lang)})
                       </p>
                     </div>
                     <p className="text-lg font-bold text-primary-green">
-                      {formatBDT(o.totalPrice)}
+                      {formatBDT(o.totalPrice, lang)}
                     </p>
                   </article>
                 ))}
@@ -405,7 +465,7 @@ export default function AdminDashboard() {
           {/* Tab 4: Donations Viewer */}
           {activeTab === 'donations' &&
             (donations.length === 0 ? (
-              <EmptyState title="No platform donations yet" />
+              <EmptyState title={isBn ? 'কোনো অনুদান নেই' : 'No platform donations yet'} />
             ) : (
               <div className="space-y-3">
                 {donations.map((d) => (
@@ -417,18 +477,24 @@ export default function AdminDashboard() {
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusBadge status={d.status} />
                         <span className="text-xs text-dark-text/60">
-                          Safe until: {formatDhakaDateTime(d.safeUntil)}
+                          {isBn ? 'নিরাপদ শেষ সময়: ' : 'Safe until: '}
+                          {formatDhakaDateTime(d.safeUntil, lang)}
                         </span>
                       </div>
                       <h3 className="flex items-center gap-2 text-base font-bold text-dark-text">
                         <HeartHandshake className="h-4 w-4 text-fresh-green" aria-hidden="true" />
                         <span>
-                          {d.foodName} — {d.quantity} portions
+                          {d.foodName} — {formatDigits(d.quantity, lang)}{' '}
+                          {isBn ? 'টি অংশ' : 'portions'}
                         </span>
                       </h3>
                       <p className="text-sm text-dark-text/75">
-                        From: <strong>{d.restaurantName}</strong> ({d.area}) • NGO:{' '}
-                        <strong>{d.acceptedByNgoName ?? 'Unclaimed'}</strong>
+                        {isBn ? 'রেস্তোরাঁ: ' : 'From: '}
+                        <strong>{d.restaurantName}</strong> ({translateArea(d.area, lang)}) •{' '}
+                        {isBn ? 'এনজিও: ' : 'NGO: '}
+                        <strong>
+                          {d.acceptedByNgoName ?? (isBn ? 'অনির্ধারিত' : 'Unclaimed')}
+                        </strong>
                       </p>
                     </div>
                   </article>
@@ -440,8 +506,12 @@ export default function AdminDashboard() {
           {activeTab === 'pricing' &&
             (pricingLogs.length === 0 ? (
               <EmptyState
-                title="No dynamic pricing logs yet"
-                description="Price tier transitions will be logged here automatically."
+                title={isBn ? 'কোনো প্রাইসিং লগ নেই' : 'No dynamic pricing logs yet'}
+                description={
+                  isBn
+                    ? 'দামের ধাপ পরিবর্তন হলে তা স্বয়ংক্রিয়ভাবে এখানে সংরক্ষিত হবে।'
+                    : 'Price tier transitions will be logged here automatically.'
+                }
               />
             ) : (
               <div className="space-y-3">
@@ -454,23 +524,26 @@ export default function AdminDashboard() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="inline-flex items-center gap-1 rounded-full bg-discount-gold px-2.5 py-0.5 text-xs font-bold text-dark-text">
                           <TrendingDown className="h-3 w-3" aria-hidden="true" />
-                          {log.discountPercent}% OFF
+                          {isBn
+                            ? `${formatDigits(log.discountPercent, lang)}% ছাড়`
+                            : `${String(log.discountPercent)}% OFF`}
                         </span>
                         <span className="text-xs text-dark-text/60">
-                          {formatDhakaDateTime(log.timestamp)}
+                          {formatDhakaDateTime(log.timestamp, lang)}
                         </span>
                       </div>
                       <h3 className="text-base font-bold text-dark-text">
-                        {log.foodName} • <span className="font-medium text-dark-text/75">{log.restaurantName}</span>
+                        {log.foodName} •{' '}
+                        <span className="font-medium text-dark-text/75">{log.restaurantName}</span>
                       </h3>
                       <p className="text-xs text-dark-text/70">{log.reason}</p>
                     </div>
                     <div className="flex items-center gap-2 rounded-xl bg-soft-bg px-3.5 py-2 text-sm font-bold">
                       <span className="text-dark-text/60 line-through">
-                        {formatBDT(log.oldPrice)}
+                        {formatBDT(log.oldPrice, lang)}
                       </span>
                       <ArrowRight className="h-4 w-4 text-fresh-green" aria-hidden="true" />
-                      <span className="text-primary-green">{formatBDT(log.newPrice)}</span>
+                      <span className="text-primary-green">{formatBDT(log.newPrice, lang)}</span>
                     </div>
                   </article>
                 ))}
@@ -491,19 +564,35 @@ export default function AdminDashboard() {
         isSubmitting={Boolean(busyId)}
         tone={statusTarget?.nextStatus === 'SUSPENDED' ? 'danger' : 'primary'}
         title={
-          statusTarget?.nextStatus === 'SUSPENDED' ? 'Suspend User Account?' : 'Activate User Account?'
+          statusTarget?.nextStatus === 'SUSPENDED'
+            ? isBn
+              ? 'ব্যবহারকারী অ্যাকাউন্ট স্থগিত করবেন?'
+              : 'Suspend User Account?'
+            : isBn
+              ? 'ব্যবহারকারী অ্যাকাউন্ট সক্রিয় করবেন?'
+              : 'Activate User Account?'
         }
         description={
           statusTarget ? (
             <p>
               {statusTarget.nextStatus === 'SUSPENDED'
-                ? `Suspend ${statusTarget.target.name} (${statusTarget.target.email})? They will be blocked from signing in.`
-                : `Re-activate ${statusTarget.target.name} (${statusTarget.target.email})?`}
+                ? isBn
+                  ? `${statusTarget.target.name} (${statusTarget.target.email})-কে স্থগিত করবেন? তিনি আর লগইন করতে পারবেন না।`
+                  : `Suspend ${statusTarget.target.name} (${statusTarget.target.email})? They will be blocked from signing in.`
+                : isBn
+                  ? `${statusTarget.target.name} (${statusTarget.target.email})-কে পুনরায় সক্রিয় করবেন?`
+                  : `Re-activate ${statusTarget.target.name} (${statusTarget.target.email})?`}
             </p>
           ) : null
         }
         confirmLabel={
-          statusTarget?.nextStatus === 'SUSPENDED' ? 'Suspend Account' : 'Activate Account'
+          statusTarget?.nextStatus === 'SUSPENDED'
+            ? isBn
+              ? 'অ্যাকাউন্ট স্থগিত করুন'
+              : 'Suspend Account'
+            : isBn
+              ? 'অ্যাকাউন্ট সক্রিয় করুন'
+              : 'Activate Account'
         }
       />
     </div>

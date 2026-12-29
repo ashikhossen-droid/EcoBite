@@ -14,6 +14,7 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { useNow } from '../../hooks/useNow';
 import { ApiServiceError } from '../../services/api';
 import { isMockMode } from '../../services/auth';
@@ -39,6 +40,7 @@ import {
   RestaurantStats,
 } from '../../types';
 import { formatBDT, formatDhakaDateTime } from '../../utils/format';
+import { formatDigits, translateArea, translateCategory } from '../../utils/i18n';
 import { calculateDynamicPrice } from '../../utils/pricing';
 import { validateFoodFields } from '../../utils/validation';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -59,6 +61,7 @@ function toLocalInputValue(iso?: string): string {
 
 export default function RestaurantDashboard() {
   const { user } = useAuth();
+  const { lang, isBn } = useLanguage();
   const nowMs = useNow(1000);
   const mockEnabled = isMockMode();
   const isVerified = Boolean(user?.verified);
@@ -73,7 +76,6 @@ export default function RestaurantDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Verify pickup code state
   const [pickupCodeInput, setPickupCodeInput] = useState('');
   const [isVerifyingCode, setIsVerifyingCode] = useState(false);
   const [verifyFeedback, setVerifyFeedback] = useState<{
@@ -81,7 +83,6 @@ export default function RestaurantDashboard() {
     message: string;
   } | null>(null);
 
-  // Add/Edit food modal state
   const [foodModalOpen, setFoodModalOpen] = useState(false);
   const [editingFood, setEditingFood] = useState<FoodItem | null>(null);
   const [foodName, setFoodName] = useState('');
@@ -96,11 +97,9 @@ export default function RestaurantDashboard() {
   const [foodErrors, setFoodErrors] = useState<Record<string, string>>({});
   const [isSavingFood, setIsSavingFood] = useState(false);
 
-  // Delete confirmation state
   const [deleteTarget, setDeleteTarget] = useState<FoodItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // Create donation modal state
   const [donationModalOpen, setDonationModalOpen] = useState(false);
   const [donationFoodId, setDonationFoodId] = useState('');
   const [donationQtyStr, setDonationQtyStr] = useState('1');
@@ -199,10 +198,10 @@ export default function RestaurantDashboard() {
       };
       if (editingFood) {
         await updateRestaurantFood(editingFood.id, payload);
-        toast.success('Listing updated.');
+        toast.success(isBn ? 'খাবারের তথ্য আপডেট হয়েছে।' : 'Listing updated.');
       } else {
         await addRestaurantFood(payload);
-        toast.success('Listing published!');
+        toast.success(isBn ? 'নতুন খাবার প্রকাশিত হয়েছে!' : 'Listing published!');
       }
       setFoodModalOpen(false);
       await loadAll();
@@ -218,7 +217,7 @@ export default function RestaurantDashboard() {
     setIsDeleting(true);
     try {
       await deleteRestaurantFood(deleteTarget.id);
-      toast.success('Listing deleted.');
+      toast.success(isBn ? 'খাবার মুছে ফেলা হয়েছে।' : 'Listing deleted.');
       setDeleteTarget(null);
       await loadAll();
     } catch (err) {
@@ -232,7 +231,10 @@ export default function RestaurantDashboard() {
     e.preventDefault();
     const clean = pickupCodeInput.trim();
     if (!/^\d{6}$/.test(clean)) {
-      setVerifyFeedback({ type: 'error', message: 'Enter a valid 6-digit pickup code.' });
+      setVerifyFeedback({
+        type: 'error',
+        message: isBn ? 'সঠিক ৬ সংখ্যার পিকআপ কোড দিন।' : 'Enter a valid 6-digit pickup code.',
+      });
       return;
     }
 
@@ -243,9 +245,13 @@ export default function RestaurantDashboard() {
       setPickupCodeInput('');
       setVerifyFeedback({
         type: 'success',
-        message: `Completed order for ${completed.customerName} (${String(completed.quantity)} × ${completed.foodName}, ${formatBDT(completed.totalPrice)}).`,
+        message: isBn
+          ? `${completed.customerName}-এর অর্ডার সম্পন্ন হয়েছে (${formatDigits(completed.quantity, lang)} × ${completed.foodName}, ${formatBDT(completed.totalPrice, lang)})।`
+          : `Completed order for ${completed.customerName} (${String(completed.quantity)} × ${completed.foodName}, ${formatBDT(completed.totalPrice)}).`,
       });
-      toast.success('Pickup verified & order completed!');
+      toast.success(
+        isBn ? 'পিকআপ যাচাই ও অর্ডার সম্পন্ন হয়েছে!' : 'Pickup verified & order completed!'
+      );
       await loadAll();
     } catch (err) {
       const msg = err instanceof ApiServiceError ? err.message : 'Pickup code verification failed.';
@@ -275,16 +281,22 @@ export default function RestaurantDashboard() {
     const safeIso = safeUntilInput ? new Date(safeUntilInput).toISOString() : '';
 
     if (!selectedFood) {
-      setDonationError('Select a food listing with remaining stock.');
+      setDonationError(isBn ? 'স্টক আছে এমন খাবার বেছে নিন।' : 'Select a food listing with remaining stock.');
       return;
     }
     if (!Number.isInteger(qty) || qty < 1 || qty > selectedFood.quantity) {
-      setDonationError(`Quantity must be between 1 and ${String(selectedFood.quantity)}.`);
+      setDonationError(
+        isBn
+          ? `পরিমাণ ১ থেকে ${formatDigits(selectedFood.quantity, lang)}-এর মধ্যে হতে হবে।`
+          : `Quantity must be between 1 and ${String(selectedFood.quantity)}.`
+      );
       return;
     }
     const safeMs = new Date(safeIso).getTime();
     if (Number.isNaN(safeMs) || safeMs <= Date.now()) {
-      setDonationError('Safe until time must be in the future.');
+      setDonationError(
+        isBn ? 'নিরাপদ খাওয়ার শেষ সময় ভবিষ্যতের হতে হবে।' : 'Safe until time must be in the future.'
+      );
       return;
     }
 
@@ -296,7 +308,9 @@ export default function RestaurantDashboard() {
         quantity: qty,
         safeUntil: safeIso,
       });
-      toast.success('Donation offer created for local NGOs!');
+      toast.success(
+        isBn ? 'এলাকার এনজিওগুলোর জন্য অনুদান অফার তৈরি হয়েছে!' : 'Donation offer created for local NGOs!'
+      );
       setDonationModalOpen(false);
       setActiveTab('donations');
       await loadAll();
@@ -339,10 +353,13 @@ export default function RestaurantDashboard() {
         >
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-dark-text" aria-hidden="true" />
           <div>
-            <p className="text-sm font-bold">Pending Admin Verification</p>
+            <p className="text-sm font-bold">
+              {isBn ? 'অ্যাডমিন অনুমোদনের অপেক্ষায়' : 'Pending Admin Verification'}
+            </p>
             <p className="text-sm text-dark-text/85">
-              Your restaurant account is awaiting approval. Publishing new food listings and creating
-              NGO donations are disabled until an EcoBite admin verifies your account.
+              {isBn
+                ? 'আপনার রেস্তোরাঁ অ্যাকাউন্ট এখনো অনুমোদনের অপেক্ষায় আছে। যাচাই সম্পন্ন না হওয়া পর্যন্ত নতুন খাবার প্রকাশ বা এনজিও অনুদান তৈরি বন্ধ থাকবে।'
+                : 'Your restaurant account is awaiting approval. Publishing new food listings and creating NGO donations are disabled until an EcoBite admin verifies your account.'}
             </p>
           </div>
         </div>
@@ -352,11 +369,13 @@ export default function RestaurantDashboard() {
       <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold text-dark-text">Restaurant Dashboard</h1>
+            <h1 className="text-2xl font-bold text-dark-text">
+              {isBn ? 'রেস্তোরাঁ ড্যাশবোর্ড' : 'Restaurant Dashboard'}
+            </h1>
             <StatusBadge status={isVerified ? 'VERIFIED' : 'UNVERIFIED'} />
           </div>
           <p className="text-sm text-dark-text/75">
-            {user?.name} • {user?.area}
+            {user?.name} • {user ? translateArea(user.area, lang) : ''}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -369,7 +388,7 @@ export default function RestaurantDashboard() {
             className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-dark-text transition hover:bg-soft-bg disabled:cursor-not-allowed disabled:opacity-50"
           >
             <HeartHandshake className="h-4 w-4 text-fresh-green" aria-hidden="true" />
-            <span>Create Donation</span>
+            <span>{isBn ? 'অনুদান তৈরি করুন' : 'Create Donation'}</span>
           </button>
           <button
             type="button"
@@ -378,7 +397,7 @@ export default function RestaurantDashboard() {
             className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-primary-green px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-green/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Add Listing</span>
+            <span>{isBn ? 'নতুন খাবার যোগ করুন' : 'Add Listing'}</span>
           </button>
         </div>
       </div>
@@ -401,24 +420,36 @@ export default function RestaurantDashboard() {
         <>
           <section aria-label="Restaurant KPIs" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-              <p className="text-xs font-semibold text-dark-text/65">Total Orders</p>
-              <p className="mt-1 text-2xl font-bold text-dark-text">{stats?.totalOrders ?? 0}</p>
+              <p className="text-xs font-semibold text-dark-text/65">
+                {isBn ? 'মোট অর্ডার' : 'Total Orders'}
+              </p>
+              <p className="mt-1 text-2xl font-bold text-dark-text">
+                {formatDigits(stats?.totalOrders ?? 0, lang)}
+              </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-              <p className="text-xs font-semibold text-dark-text/65">Active Listings</p>
+              <p className="text-xs font-semibold text-dark-text/65">
+                {isBn ? 'সক্রিয় তালিকা' : 'Active Listings'}
+              </p>
               <p className="mt-1 text-2xl font-bold text-fresh-green">
-                {stats?.activeListings ?? 0}
+                {formatDigits(stats?.activeListings ?? 0, lang)}
               </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-              <p className="text-xs font-semibold text-dark-text/65">Completed Revenue</p>
+              <p className="text-xs font-semibold text-dark-text/65">
+                {isBn ? 'সম্পন্ন বিক্রি আয়' : 'Completed Revenue'}
+              </p>
               <p className="mt-1 text-2xl font-bold text-primary-green">
-                {formatBDT(stats?.revenue ?? 0)}
+                {formatBDT(stats?.revenue ?? 0, lang)}
               </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-              <p className="text-xs font-semibold text-dark-text/65">Meals Saved</p>
-              <p className="mt-1 text-2xl font-bold text-dark-text">{stats?.mealsSaved ?? 0}</p>
+              <p className="text-xs font-semibold text-dark-text/65">
+                {isBn ? 'বাঁচানো খাবার' : 'Meals Saved'}
+              </p>
+              <p className="mt-1 text-2xl font-bold text-dark-text">
+                {formatDigits(stats?.mealsSaved ?? 0, lang)}
+              </p>
             </div>
           </section>
 
@@ -428,11 +459,12 @@ export default function RestaurantDashboard() {
               <div className="space-y-1">
                 <h2 className="flex items-center gap-2 text-lg font-bold text-dark-text">
                   <QrCode className="h-5 w-5 text-fresh-green" aria-hidden="true" />
-                  Verify Customer Pickup Code
+                  {isBn ? 'ক্রেতার পিকআপ কোড যাচাই করুন' : 'Verify Customer Pickup Code'}
                 </h2>
                 <p className="text-sm text-dark-text/70">
-                  Enter the customer&apos;s 6-digit code at counter handoff to collect cash and
-                  complete the order.
+                  {isBn
+                    ? 'কাউন্টারে নগদ বুঝে নিয়ে ক্রেতার দেওয়া ৬ সংখ্যার কোডটি লিখে অর্ডার সম্পন্ন করুন।'
+                    : "Enter the customer's 6-digit code at counter handoff to collect cash and complete the order."}
                 </p>
               </div>
               <form
@@ -442,7 +474,7 @@ export default function RestaurantDashboard() {
                 className="flex flex-col gap-2 sm:flex-row"
               >
                 <label htmlFor="pickup-verify-input" className="sr-only">
-                  6-digit pickup code
+                  {isBn ? '৬ সংখ্যার পিকআপ কোড' : '6-digit pickup code'}
                 </label>
                 <input
                   id="pickup-verify-input"
@@ -453,7 +485,7 @@ export default function RestaurantDashboard() {
                   onChange={(e) => {
                     setPickupCodeInput(e.target.value.replace(/\D/g, '').slice(0, 6));
                   }}
-                  placeholder="6-digit code"
+                  placeholder={isBn ? '৬ সংখ্যার কোড' : '6-digit code'}
                   className="h-11 w-full rounded-lg border border-slate-200 bg-soft-bg px-4 text-center font-mono text-lg font-bold tracking-[0.2em] text-dark-text sm:w-48"
                 />
                 <button
@@ -462,7 +494,15 @@ export default function RestaurantDashboard() {
                   className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary-green px-5 py-2 text-sm font-semibold text-white transition hover:bg-primary-green/90 disabled:opacity-50"
                 >
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                  <span>{isVerifyingCode ? 'Verifying...' : 'Verify Pickup Code'}</span>
+                  <span>
+                    {isVerifyingCode
+                      ? isBn
+                        ? 'যাচাই হচ্ছে...'
+                        : 'Verifying...'
+                      : isBn
+                        ? 'কোড যাচাই করুন'
+                        : 'Verify Pickup Code'}
+                  </span>
                 </button>
               </form>
             </div>
@@ -499,7 +539,9 @@ export default function RestaurantDashboard() {
                   : 'text-dark-text/75 hover:bg-soft-bg'
               }`}
             >
-              Listings ({foods.length})
+              {isBn
+                ? `খাবারের তালিকা (${formatDigits(foods.length, lang)})`
+                : `Listings (${String(foods.length)})`}
             </button>
             <button
               type="button"
@@ -514,7 +556,9 @@ export default function RestaurantDashboard() {
                   : 'text-dark-text/75 hover:bg-soft-bg'
               }`}
             >
-              Received Orders ({orders.length})
+              {isBn
+                ? `প্রাপ্ত অর্ডার (${formatDigits(orders.length, lang)})`
+                : `Received Orders (${String(orders.length)})`}
             </button>
             <button
               type="button"
@@ -529,7 +573,9 @@ export default function RestaurantDashboard() {
                   : 'text-dark-text/75 hover:bg-soft-bg'
               }`}
             >
-              Donations ({donations.length})
+              {isBn
+                ? `অনুদান (${formatDigits(donations.length, lang)})`
+                : `Donations (${String(donations.length)})`}
             </button>
           </div>
 
@@ -539,7 +585,7 @@ export default function RestaurantDashboard() {
               {foods.length > 0 && (
                 <div className="relative max-w-sm">
                   <label htmlFor="rest-listing-search" className="sr-only">
-                    Search your listings
+                    {isBn ? 'খাবার খুঁজুন' : 'Search your listings'}
                   </label>
                   <Search
                     className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-dark-text/50"
@@ -552,278 +598,348 @@ export default function RestaurantDashboard() {
                     onChange={(e) => {
                       setListingSearch(e.target.value);
                     }}
-                    placeholder="Filter your listings..."
+                    placeholder={isBn ? 'আপনার তালিকা খুঁজুন...' : 'Filter your listings...'}
                     className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm text-dark-text"
                   />
                 </div>
               )}
 
               {filteredFoods.length === 0 ? (
-              <EmptyState
-                title={foods.length === 0 ? 'No listings yet' : 'No matching listings'}
-                description={
-                  foods.length === 0
-                    ? 'Publish your first surplus meal to start recovering closing-time inventory.'
-                    : 'Try clearing your search filter.'
-                }
-                actionLabel={foods.length === 0 && isVerified ? 'Add Listing' : undefined}
-                onAction={foods.length === 0 && isVerified ? openAddModal : undefined}
-              />
-            ) : (
-              <>
-                {/* Mobile Cards */}
-                <div className="space-y-3 md:hidden">
-                  {filteredFoods.map((food) => {
-                    const priced = mockEnabled
-                      ? calculateDynamicPrice(
-                          food.originalPrice,
-                          food.minPrice,
-                          food.closingTime,
-                          nowMs
-                        )
-                      : {
-                          currentPrice: food.currentPrice,
-                          actualDiscountPercent: food.discountPercent,
-                        };
-                    return (
-                      <article
-                        key={food.id}
-                        className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <h3 className="text-base font-bold text-dark-text">{food.name}</h3>
-                            <p className="text-xs text-dark-text/70">
-                              {food.category} • {food.area}
-                            </p>
-                          </div>
-                          <DiscountBadge discountPercent={priced.actualDiscountPercent} />
-                        </div>
-                        <div className="grid grid-cols-3 gap-2 rounded-lg bg-soft-bg p-2.5 text-xs">
-                          <div>
-                            <span className="block text-dark-text/60">Original</span>
-                            <strong>{formatBDT(food.originalPrice)}</strong>
-                          </div>
-                          <div>
-                            <span className="block text-dark-text/60">Current</span>
-                            <strong className="text-primary-green">
-                              {formatBDT(priced.currentPrice)}
-                            </strong>
-                          </div>
-                          <div>
-                            <span className="block text-dark-text/60">Minimum</span>
-                            <strong>{formatBDT(food.minPrice)}</strong>
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span className="inline-flex items-center gap-1 font-semibold">
-                            <Package className="h-3.5 w-3.5 text-primary-green" aria-hidden="true" />
-                            Stock: {food.quantity}
-                          </span>
-                          <CountdownTimer closingTime={food.closingTime} nowMs={nowMs} />
-                        </div>
-                        <div className="flex flex-wrap gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              openEditModal(food);
-                            }}
-                            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-dark-text"
-                          >
-                            <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            disabled={!isVerified || food.quantity <= 0}
-                            onClick={() => {
-                              openDonationModal(food);
-                            }}
-                            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-fresh-green/40 bg-fresh-green/10 px-3 text-xs font-semibold text-primary-green disabled:opacity-40"
-                          >
-                            <HeartHandshake className="h-3.5 w-3.5" aria-hidden="true" />
-                            Donate
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDeleteTarget(food);
-                            }}
-                            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-700"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            Delete
-                          </button>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-
-                {/* Desktop Table */}
-                <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs md:block">
-                  <table className="w-full border-collapse text-left text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-soft-bg text-xs font-semibold uppercase tracking-wide text-dark-text/70">
-                        <th className="p-3.5">Meal</th>
-                        <th className="p-3.5">Original</th>
-                        <th className="p-3.5">Current</th>
-                        <th className="p-3.5">Minimum</th>
-                        <th className="p-3.5">Stock</th>
-                        <th className="p-3.5">Closing</th>
-                        <th className="p-3.5 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredFoods.map((food) => {
-                        const priced = mockEnabled
-                          ? calculateDynamicPrice(
-                              food.originalPrice,
-                              food.minPrice,
-                              food.closingTime,
-                              nowMs
-                            )
-                          : {
-                              currentPrice: food.currentPrice,
-                              actualDiscountPercent: food.discountPercent,
-                            };
-                        return (
-                          <tr key={food.id} className="hover:bg-soft-bg/60">
-                            <td className="p-3.5">
-                              <p className="font-semibold text-dark-text">{food.name}</p>
-                              <p className="text-xs text-dark-text/65">
-                                {food.category} • {food.area}
+                <EmptyState
+                  title={
+                    foods.length === 0
+                      ? isBn
+                        ? 'এখনো কোনো খাবার নেই'
+                        : 'No listings yet'
+                      : isBn
+                        ? 'কোনো খাবার মেলেনি'
+                        : 'No matching listings'
+                  }
+                  description={
+                    foods.length === 0
+                      ? isBn
+                        ? 'আপনার দোকানের উদ্বৃত্ত খাবার যোগ করে বিক্রি শুরু করুন।'
+                        : 'Publish your first surplus meal to start recovering closing-time inventory.'
+                      : isBn
+                        ? 'সার্চ টেক্সট পরিবর্তন করে আবার চেষ্টা করুন।'
+                        : 'Try clearing your search filter.'
+                  }
+                  actionLabel={
+                    foods.length === 0 && isVerified
+                      ? isBn
+                        ? 'নতুন খাবার যোগ করুন'
+                        : 'Add Listing'
+                      : undefined
+                  }
+                  onAction={foods.length === 0 && isVerified ? openAddModal : undefined}
+                />
+              ) : (
+                <>
+                  {/* Mobile Cards */}
+                  <div className="space-y-3 md:hidden">
+                    {filteredFoods.map((food) => {
+                      const priced = mockEnabled
+                        ? calculateDynamicPrice(
+                            food.originalPrice,
+                            food.minPrice,
+                            food.closingTime,
+                            nowMs
+                          )
+                        : {
+                            currentPrice: food.currentPrice,
+                            actualDiscountPercent: food.discountPercent,
+                          };
+                      return (
+                        <article
+                          key={food.id}
+                          className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <h3 className="text-base font-bold text-dark-text">{food.name}</h3>
+                              <p className="text-xs text-dark-text/70">
+                                {translateCategory(food.category, lang)} •{' '}
+                                {translateArea(food.area, lang)}
                               </p>
-                            </td>
-                            <td className="p-3.5">{formatBDT(food.originalPrice)}</td>
-                            <td className="p-3.5">
-                              <div className="flex items-center gap-2">
-                                <span className="font-bold text-primary-green">
-                                  {formatBDT(priced.currentPrice)}
-                                </span>
-                                <DiscountBadge discountPercent={priced.actualDiscountPercent} />
-                              </div>
-                            </td>
-                            <td className="p-3.5 text-dark-text/75">{formatBDT(food.minPrice)}</td>
-                            <td className="p-3.5 font-semibold">{food.quantity}</td>
-                            <td className="p-3.5">
-                              <div className="space-y-1">
-                                <CountdownTimer closingTime={food.closingTime} nowMs={nowMs} />
-                                <p className="text-[11px] text-dark-text/60">
-                                  {formatDhakaDateTime(food.closingTime)}
+                            </div>
+                            <DiscountBadge discountPercent={priced.actualDiscountPercent} />
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 rounded-lg bg-soft-bg p-2.5 text-xs">
+                            <div>
+                              <span className="block text-dark-text/60">
+                                {isBn ? 'মূল দাম' : 'Original'}
+                              </span>
+                              <strong>{formatBDT(food.originalPrice, lang)}</strong>
+                            </div>
+                            <div>
+                              <span className="block text-dark-text/60">
+                                {isBn ? 'বর্তমান' : 'Current'}
+                              </span>
+                              <strong className="text-primary-green">
+                                {formatBDT(priced.currentPrice, lang)}
+                              </strong>
+                            </div>
+                            <div>
+                              <span className="block text-dark-text/60">
+                                {isBn ? 'সর্বনিম্ন' : 'Minimum'}
+                              </span>
+                              <strong>{formatBDT(food.minPrice, lang)}</strong>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="inline-flex items-center gap-1 font-semibold">
+                              <Package className="h-3.5 w-3.5 text-primary-green" aria-hidden="true" />
+                              {isBn ? 'বাকি: ' : 'Stock: '}
+                              {formatDigits(food.quantity, lang)}
+                            </span>
+                            <CountdownTimer closingTime={food.closingTime} nowMs={nowMs} />
+                          </div>
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                openEditModal(food);
+                              }}
+                              className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-dark-text"
+                            >
+                              <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                              {isBn ? 'সম্পাদনা' : 'Edit'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!isVerified || food.quantity <= 0}
+                              onClick={() => {
+                                openDonationModal(food);
+                              }}
+                              className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-fresh-green/40 bg-fresh-green/10 px-3 text-xs font-semibold text-primary-green disabled:opacity-40"
+                            >
+                              <HeartHandshake className="h-3.5 w-3.5" aria-hidden="true" />
+                              {isBn ? 'দান করুন' : 'Donate'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDeleteTarget(food);
+                              }}
+                              className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              {isBn ? 'মুছুন' : 'Delete'}
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop Table */}
+                  <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs md:block">
+                    <table className="w-full border-collapse text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-soft-bg text-xs font-semibold uppercase tracking-wide text-dark-text/70">
+                          <th className="p-3.5">{isBn ? 'খাবার' : 'Meal'}</th>
+                          <th className="p-3.5">{isBn ? 'মূল দাম' : 'Original'}</th>
+                          <th className="p-3.5">{isBn ? 'বর্তমান' : 'Current'}</th>
+                          <th className="p-3.5">{isBn ? 'সর্বনিম্ন' : 'Minimum'}</th>
+                          <th className="p-3.5">{isBn ? 'স্টক' : 'Stock'}</th>
+                          <th className="p-3.5">{isBn ? 'বন্ধের সময়' : 'Closing'}</th>
+                          <th className="p-3.5 text-right">{isBn ? 'পদক্ষেপ' : 'Actions'}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredFoods.map((food) => {
+                          const priced = mockEnabled
+                            ? calculateDynamicPrice(
+                                food.originalPrice,
+                                food.minPrice,
+                                food.closingTime,
+                                nowMs
+                              )
+                            : {
+                                currentPrice: food.currentPrice,
+                                actualDiscountPercent: food.discountPercent,
+                              };
+                          return (
+                            <tr key={food.id} className="hover:bg-soft-bg/60">
+                              <td className="p-3.5">
+                                <p className="font-semibold text-dark-text">{food.name}</p>
+                                <p className="text-xs text-dark-text/65">
+                                  {translateCategory(food.category, lang)} •{' '}
+                                  {translateArea(food.area, lang)}
                                 </p>
-                              </div>
-                            </td>
-                            <td className="p-3.5">
-                              <div className="flex justify-end gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    openEditModal(food);
-                                  }}
-                                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-dark-text hover:bg-soft-bg"
-                                >
-                                  <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                                  Edit
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={!isVerified || food.quantity <= 0}
-                                  onClick={() => {
-                                    openDonationModal(food);
-                                  }}
-                                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-fresh-green/40 bg-fresh-green/10 px-2.5 text-xs font-semibold text-primary-green disabled:opacity-40"
-                                >
-                                  <HeartHandshake className="h-3.5 w-3.5" aria-hidden="true" />
-                                  Donate
-                                </button>
-                                <button
-                                  type="button"
-                                  aria-label={`Delete ${food.name}`}
-                                  onClick={() => {
-                                    setDeleteTarget(food);
-                                  }}
-                                  className="inline-flex min-h-[36px] items-center rounded-lg border border-red-200 bg-red-50 px-2.5 text-xs font-semibold text-red-700 hover:bg-red-100"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
+                              </td>
+                              <td className="p-3.5">{formatBDT(food.originalPrice, lang)}</td>
+                              <td className="p-3.5">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-bold text-primary-green">
+                                    {formatBDT(priced.currentPrice, lang)}
+                                  </span>
+                                  <DiscountBadge discountPercent={priced.actualDiscountPercent} />
+                                </div>
+                              </td>
+                              <td className="p-3.5 text-dark-text/75">
+                                {formatBDT(food.minPrice, lang)}
+                              </td>
+                              <td className="p-3.5 font-semibold">
+                                {formatDigits(food.quantity, lang)}
+                              </td>
+                              <td className="p-3.5">
+                                <div className="space-y-1">
+                                  <CountdownTimer closingTime={food.closingTime} nowMs={nowMs} />
+                                  <p className="text-[11px] text-dark-text/60">
+                                    {formatDhakaDateTime(food.closingTime, lang)}
+                                  </p>
+                                </div>
+                              </td>
+                              <td className="p-3.5">
+                                <div className="flex justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      openEditModal(food);
+                                    }}
+                                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-dark-text hover:bg-soft-bg"
+                                  >
+                                    <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                                    {isBn ? 'সম্পাদনা' : 'Edit'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={!isVerified || food.quantity <= 0}
+                                    onClick={() => {
+                                      openDonationModal(food);
+                                    }}
+                                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-fresh-green/40 bg-fresh-green/10 px-2.5 text-xs font-semibold text-primary-green disabled:opacity-40"
+                                  >
+                                    <HeartHandshake className="h-3.5 w-3.5" aria-hidden="true" />
+                                    {isBn ? 'দান' : 'Donate'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label={isBn ? `${food.name} মুছুন` : `Delete ${food.name}`}
+                                    onClick={() => {
+                                      setDeleteTarget(food);
+                                    }}
+                                    className="inline-flex min-h-[36px] items-center rounded-lg border border-red-200 bg-red-50 px-2.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
             </div>
           )}
 
-          {/* Received Orders Tab (never exposes pickup codes) */}
+          {/* Received Orders Tab */}
           {activeTab === 'orders' && (
             <div className="space-y-4">
               {orders.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {(['ALL', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'EXPIRED'] as const).map(
-                    (st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => {
-                          setOrderStatusFilter(st);
-                        }}
-                        className={`min-h-[34px] rounded-full border px-3 text-xs font-semibold transition ${
-                          orderStatusFilter === st
-                            ? 'border-primary-green bg-primary-green text-white'
-                            : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
-                        }`}
-                      >
-                        {st === 'ALL' ? `All (${String(orders.length)})` : st}
-                      </button>
-                    )
+                    (st) => {
+                      const orderStatusLabels: Record<
+                        'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'EXPIRED',
+                        { en: string; bn: string }
+                      > = {
+                        CONFIRMED: { en: 'Confirmed', bn: 'নিশ্চিত' },
+                        COMPLETED: { en: 'Completed', bn: 'সম্পন্ন' },
+                        CANCELLED: { en: 'Cancelled', bn: 'বাতিল' },
+                        EXPIRED: { en: 'Expired', bn: 'মেয়াদ শেষ' },
+                      };
+                      return (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => {
+                            setOrderStatusFilter(st);
+                          }}
+                          className={`min-h-[34px] rounded-full border px-3 text-xs font-semibold transition ${
+                            orderStatusFilter === st
+                              ? 'border-primary-green bg-primary-green text-white'
+                              : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
+                          }`}
+                        >
+                          {st === 'ALL'
+                            ? isBn
+                              ? `সব (${formatDigits(orders.length, lang)})`
+                              : `All (${String(orders.length)})`
+                            : isBn
+                              ? orderStatusLabels[st].bn
+                              : orderStatusLabels[st].en}
+                        </button>
+                      );
+                    }
                   )}
                 </div>
               )}
 
               {filteredOrders.length === 0 ? (
-              <EmptyState
-                title={orders.length === 0 ? 'No orders received yet' : 'No matching orders'}
-                description="When customers reserve your surplus meals, their orders appear here."
-              />
-            ) : (
-              <div className="space-y-3">
-                {filteredOrders.map((order) => (
-                  <article
-                    key={order.id}
-                    className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <StatusBadge status={order.status} />
-                        <span className="text-xs text-dark-text/60">
-                          {formatDhakaDateTime(order.createdAt)}
-                        </span>
+                <EmptyState
+                  title={
+                    orders.length === 0
+                      ? isBn
+                        ? 'এখনো কোনো অর্ডার আসেনি'
+                        : 'No orders received yet'
+                      : isBn
+                        ? 'কোনো অর্ডার মেলেনি'
+                        : 'No matching orders'
+                  }
+                  description={
+                    isBn
+                      ? 'ক্রেতারা খাবার রিজার্ভ করলে এখানে অর্ডার তালিকা দেখা যাবে।'
+                      : 'When customers reserve your surplus meals, their orders appear here.'
+                  }
+                />
+              ) : (
+                <div className="space-y-3">
+                  {filteredOrders.map((order) => (
+                    <article
+                      key={order.id}
+                      className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <StatusBadge status={order.status} />
+                          <span className="text-xs text-dark-text/60">
+                            {formatDhakaDateTime(order.createdAt, lang)}
+                          </span>
+                        </div>
+                        <h3 className="text-base font-bold text-dark-text">
+                          {order.foodName} ({formatDigits(order.quantity, lang)} ×{' '}
+                          {formatBDT(order.unitPriceSnapshot, lang)})
+                        </h3>
+                        <p className="text-sm text-dark-text/75">
+                          {isBn ? 'ক্রেতা: ' : 'Customer: '}
+                          <strong>{order.customerName}</strong> • {isBn ? 'মোট: ' : 'Total: '}
+                          <strong className="text-primary-green">
+                            {formatBDT(order.totalPrice, lang)}
+                          </strong>
+                        </p>
                       </div>
-                      <h3 className="text-base font-bold text-dark-text">
-                        {order.foodName} ({order.quantity} × {formatBDT(order.unitPriceSnapshot)})
-                      </h3>
-                      <p className="text-sm text-dark-text/75">
-                        Customer: <strong>{order.customerName}</strong> • Total:{' '}
-                        <strong className="text-primary-green">{formatBDT(order.totalPrice)}</strong>
-                      </p>
-                    </div>
-                    <div className="text-xs font-medium text-dark-text/65">
-                      {order.status === 'CONFIRMED'
-                        ? 'Awaiting counter pickup verification'
-                        : order.completedAt
-                          ? `Completed ${formatDhakaDateTime(order.completedAt)}`
-                          : `Closing ${formatDhakaDateTime(order.closingTime)}`}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
+                      <div className="text-xs font-medium text-dark-text/65">
+                        {order.status === 'CONFIRMED'
+                          ? isBn
+                            ? 'কাউন্টারে পিকআপ কোড যাচাইয়ের অপেক্ষায়'
+                            : 'Awaiting counter pickup verification'
+                          : order.completedAt
+                            ? isBn
+                              ? `সম্পন্ন ${formatDhakaDateTime(order.completedAt, lang)}`
+                              : `Completed ${formatDhakaDateTime(order.completedAt, lang)}`
+                            : isBn
+                              ? `শেষ সময় ${formatDhakaDateTime(order.closingTime, lang)}`
+                              : `Closing ${formatDhakaDateTime(order.closingTime, lang)}`}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -831,9 +947,19 @@ export default function RestaurantDashboard() {
           {activeTab === 'donations' &&
             (donations.length === 0 ? (
               <EmptyState
-                title="No donations created yet"
-                description="Donate unsold food portions to verified NGOs in your neighborhood."
-                actionLabel={isVerified && donatableFoods.length > 0 ? 'Create Donation' : undefined}
+                title={isBn ? 'এখনো কোনো অনুদান তৈরি হয়নি' : 'No donations created yet'}
+                description={
+                  isBn
+                    ? 'আপনার এলাকার যাচাইকৃত এনজিওগুলোতে অবিক্রীত খাবার দান করুন।'
+                    : 'Donate unsold food portions to verified NGOs in your neighborhood.'
+                }
+                actionLabel={
+                  isVerified && donatableFoods.length > 0
+                    ? isBn
+                      ? 'অনুদান তৈরি করুন'
+                      : 'Create Donation'
+                    : undefined
+                }
                 onAction={
                   isVerified && donatableFoods.length > 0
                     ? () => {
@@ -856,18 +982,24 @@ export default function RestaurantDashboard() {
                           <CountdownTimer
                             closingTime={don.safeUntil}
                             nowMs={nowMs}
-                            prefix="Safe until"
+                            prefix={isBn ? 'নিরাপদ সময়' : 'Safe until'}
                           />
                         )}
                       </div>
                       <h3 className="text-base font-bold text-dark-text">
-                        {don.foodName} — {don.quantity} portions
+                        {don.foodName} — {formatDigits(don.quantity, lang)}{' '}
+                        {isBn ? 'টি অংশ' : 'portions'}
                       </h3>
                       <p className="text-sm text-dark-text/75">
-                        NGO: {don.acceptedByNgoName ?? 'Open to verified NGOs in ' + don.area}
+                        {isBn ? 'এনজিও: ' : 'NGO: '}
+                        {don.acceptedByNgoName ??
+                          (isBn
+                            ? `${translateArea(don.area, lang)} এলাকার যাচাইকৃত এনজিওদের জন্য উন্মুক্ত`
+                            : `Open to verified NGOs in ${don.area}`)}
                       </p>
                       <p className="text-xs text-dark-text/60">
-                        Safe until: {formatDhakaDateTime(don.safeUntil)}
+                        {isBn ? 'নিরাপদ খাওয়ার শেষ: ' : 'Safe until: '}
+                        {formatDhakaDateTime(don.safeUntil, lang)}
                       </p>
                     </div>
                   </article>
@@ -883,7 +1015,15 @@ export default function RestaurantDashboard() {
         onClose={() => {
           setFoodModalOpen(false);
         }}
-        title={editingFood ? 'Edit Surplus Listing' : 'Add Surplus Listing'}
+        title={
+          editingFood
+            ? isBn
+              ? 'খাবার সম্পাদনা করুন'
+              : 'Edit Surplus Listing'
+            : isBn
+              ? 'নতুন খাবার যোগ করুন'
+              : 'Add Surplus Listing'
+        }
         maxWidthClass="max-w-xl"
       >
         <form
@@ -896,7 +1036,7 @@ export default function RestaurantDashboard() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="rf-name" className="mb-1 block text-xs font-semibold text-dark-text">
-                Food Name
+                {isBn ? 'খাবারের নাম' : 'Food Name'}
               </label>
               <input
                 id="rf-name"
@@ -905,7 +1045,7 @@ export default function RestaurantDashboard() {
                 onChange={(e) => {
                   setFoodName(e.target.value);
                 }}
-                placeholder="e.g. Chicken Roast & Polao"
+                placeholder={isBn ? 'যেমন: চিকেন রোস্ট ও পোলাও' : 'e.g. Chicken Roast & Polao'}
                 className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
               />
               {foodErrors.name && (
@@ -914,7 +1054,7 @@ export default function RestaurantDashboard() {
             </div>
             <div>
               <label htmlFor="rf-cat" className="mb-1 block text-xs font-semibold text-dark-text">
-                Category
+                {isBn ? 'ক্যাটাগরি' : 'Category'}
               </label>
               <select
                 id="rf-cat"
@@ -926,7 +1066,7 @@ export default function RestaurantDashboard() {
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {translateCategory(c, lang)}
                   </option>
                 ))}
               </select>
@@ -935,7 +1075,7 @@ export default function RestaurantDashboard() {
 
           <div>
             <label htmlFor="rf-desc" className="mb-1 block text-xs font-semibold text-dark-text">
-              Description (Optional)
+              {isBn ? 'বিবরণ (ঐচ্ছিক)' : 'Description (Optional)'}
             </label>
             <textarea
               id="rf-desc"
@@ -951,7 +1091,7 @@ export default function RestaurantDashboard() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label htmlFor="rf-orig" className="mb-1 block text-xs font-semibold text-dark-text">
-                Original Price (৳)
+                {isBn ? 'মূল দাম (৳)' : 'Original Price (৳)'}
               </label>
               <input
                 id="rf-orig"
@@ -969,7 +1109,7 @@ export default function RestaurantDashboard() {
             </div>
             <div>
               <label htmlFor="rf-min" className="mb-1 block text-xs font-semibold text-dark-text">
-                Minimum Price (৳)
+                {isBn ? 'সর্বনিম্ন দাম (৳)' : 'Minimum Price (৳)'}
               </label>
               <input
                 id="rf-min"
@@ -987,7 +1127,7 @@ export default function RestaurantDashboard() {
             </div>
             <div>
               <label htmlFor="rf-qty" className="mb-1 block text-xs font-semibold text-dark-text">
-                Quantity
+                {isBn ? 'পরিমাণ' : 'Quantity'}
               </label>
               <input
                 id="rf-qty"
@@ -1008,7 +1148,7 @@ export default function RestaurantDashboard() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="rf-area" className="mb-1 block text-xs font-semibold text-dark-text">
-                Area
+                {isBn ? 'এলাকা' : 'Area'}
               </label>
               <select
                 id="rf-area"
@@ -1020,14 +1160,14 @@ export default function RestaurantDashboard() {
               >
                 {AREAS.map((a) => (
                   <option key={a} value={a}>
-                    {a}
+                    {translateArea(a, lang)}
                   </option>
                 ))}
               </select>
             </div>
             <div>
               <label htmlFor="rf-img" className="mb-1 block text-xs font-semibold text-dark-text">
-                Image URL (Optional)
+                {isBn ? 'ছবির URL (ঐচ্ছিক)' : 'Image URL (Optional)'}
               </label>
               <input
                 id="rf-img"
@@ -1045,7 +1185,7 @@ export default function RestaurantDashboard() {
           <div>
             <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
               <label htmlFor="rf-close" className="text-xs font-semibold text-dark-text">
-                Closing Time
+                {isBn ? 'বন্ধের সময়' : 'Closing Time'}
               </label>
               {mockEnabled && (
                 <button
@@ -1058,7 +1198,7 @@ export default function RestaurantDashboard() {
                   className="inline-flex items-center gap-1 rounded-full bg-discount-gold/30 px-2.5 py-0.5 text-[11px] font-bold text-dark-text hover:bg-discount-gold/50"
                 >
                   <Clock className="h-3 w-3" aria-hidden="true" />
-                  Demo Mode: +5 min closing
+                  {isBn ? 'ডেমো: +৫ মিনিট' : 'Demo Mode: +5 min closing'}
                 </button>
               )}
             </div>
@@ -1079,10 +1219,11 @@ export default function RestaurantDashboard() {
           <div className="flex items-center justify-between rounded-xl bg-soft-bg px-4 py-3 text-sm">
             <span className="flex items-center gap-2 font-medium text-dark-text/80">
               <UtensilsCrossed className="h-4 w-4 text-primary-green" aria-hidden="true" />
-              Live Dynamic Price Preview:
+              {isBn ? 'লাইভ ডায়নামিক দাম:' : 'Live Dynamic Price Preview:'}
             </span>
             <span className="font-bold text-primary-green">
-              {formatBDT(previewPricing.currentPrice)} ({previewPricing.actualDiscountPercent}% OFF)
+              {formatBDT(previewPricing.currentPrice, lang)} (
+              {formatDigits(previewPricing.actualDiscountPercent, lang)}% {isBn ? 'ছাড়' : 'OFF'})
             </span>
           </div>
 
@@ -1094,14 +1235,24 @@ export default function RestaurantDashboard() {
               }}
               className="min-h-[42px] rounded-lg border border-slate-200 px-4 text-sm font-semibold text-dark-text"
             >
-              Cancel
+              {isBn ? 'বাতিল' : 'Cancel'}
             </button>
             <button
               type="submit"
               disabled={isSavingFood}
               className="min-h-[42px] rounded-lg bg-primary-green px-5 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {isSavingFood ? 'Saving...' : editingFood ? 'Save Changes' : 'Publish Listing'}
+              {isSavingFood
+                ? isBn
+                  ? 'সংরক্ষণ হচ্ছে...'
+                  : 'Saving...'
+                : editingFood
+                  ? isBn
+                    ? 'আপডেট করুন'
+                    : 'Save Changes'
+                  : isBn
+                    ? 'প্রকাশ করুন'
+                    : 'Publish Listing'}
             </button>
           </div>
         </form>
@@ -1118,16 +1269,25 @@ export default function RestaurantDashboard() {
         }}
         isSubmitting={isDeleting}
         tone="danger"
-        title="Delete Listing?"
+        title={isBn ? 'তালিকা মুছে ফেলবেন?' : 'Delete Listing?'}
         description={
           deleteTarget ? (
             <p>
-              Delete <strong>{deleteTarget.name}</strong>? Listings with active confirmed orders
-              cannot be deleted.
+              {isBn ? (
+                <>
+                  <strong>{deleteTarget.name}</strong> মুছে ফেলবেন? সক্রিয় নিশ্চিত অর্ডার থাকলে
+                  তালিকা মুছে ফেলা যাবে না।
+                </>
+              ) : (
+                <>
+                  Delete <strong>{deleteTarget.name}</strong>? Listings with active confirmed orders
+                  cannot be deleted.
+                </>
+              )}
             </p>
           ) : null
         }
-        confirmLabel="Delete Listing"
+        confirmLabel={isBn ? 'মুছে ফেলুন' : 'Delete Listing'}
       />
 
       {/* Create Donation Modal */}
@@ -1136,7 +1296,7 @@ export default function RestaurantDashboard() {
         onClose={() => {
           setDonationModalOpen(false);
         }}
-        title="Create NGO Donation Offer"
+        title={isBn ? 'এনজিও অনুদান অফার তৈরি করুন' : 'Create NGO Donation Offer'}
         maxWidthClass="max-w-md"
       >
         <form
@@ -1156,7 +1316,7 @@ export default function RestaurantDashboard() {
 
           <div>
             <label htmlFor="don-food" className="mb-1 block text-xs font-semibold text-dark-text">
-              Food Listing
+              {isBn ? 'খাবারের তালিকা' : 'Food Listing'}
             </label>
             <select
               id="don-food"
@@ -1168,7 +1328,7 @@ export default function RestaurantDashboard() {
             >
               {donatableFoods.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.name} ({f.quantity} in stock)
+                  {f.name} ({formatDigits(f.quantity, lang)} {isBn ? 'বাকি' : 'in stock'})
                 </option>
               ))}
             </select>
@@ -1176,7 +1336,7 @@ export default function RestaurantDashboard() {
 
           <div>
             <label htmlFor="don-qty" className="mb-1 block text-xs font-semibold text-dark-text">
-              Quantity to Donate
+              {isBn ? 'দানের পরিমাণ' : 'Quantity to Donate'}
             </label>
             <input
               id="don-qty"
@@ -1192,7 +1352,7 @@ export default function RestaurantDashboard() {
 
           <div>
             <label htmlFor="don-safe" className="mb-1 block text-xs font-semibold text-dark-text">
-              Safe Until
+              {isBn ? 'নিরাপদ খাওয়ার শেষ সময়' : 'Safe Until'}
             </label>
             <input
               id="don-safe"
@@ -1206,8 +1366,9 @@ export default function RestaurantDashboard() {
           </div>
 
           <p className="text-xs text-dark-text/70">
-            Donated portions are immediately deducted from your marketplace stock and offered to
-            verified NGOs in {user?.area}.
+            {isBn
+              ? `দান করা পরিমাণ সাথে সাথে মার্কেটপ্লেস স্টক থেকে বাদ যাবে এবং ${user ? translateArea(user.area, lang) : ''} এলাকার যাচাইকৃত এনজিওদের কাছে যাবে।`
+              : `Donated portions are immediately deducted from your marketplace stock and offered to verified NGOs in ${user?.area ?? ''}.`}
           </p>
 
           <div className="flex justify-end gap-2 pt-2">
@@ -1218,14 +1379,20 @@ export default function RestaurantDashboard() {
               }}
               className="min-h-[42px] rounded-lg border border-slate-200 px-4 text-sm font-semibold text-dark-text"
             >
-              Cancel
+              {isBn ? 'বাতিল' : 'Cancel'}
             </button>
             <button
               type="submit"
               disabled={isCreatingDonation}
               className="min-h-[42px] rounded-lg bg-primary-green px-5 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {isCreatingDonation ? 'Creating...' : 'Create Donation'}
+              {isCreatingDonation
+                ? isBn
+                  ? 'তৈরি হচ্ছে...'
+                  : 'Creating...'
+                : isBn
+                  ? 'অনুদান তৈরি করুন'
+                  : 'Create Donation'}
             </button>
           </div>
         </form>

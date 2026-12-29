@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Clock } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
+import { formatRemainingHms } from '../utils/format';
 
 export interface CountdownTimerProps {
   closingTime: string;
@@ -8,21 +10,13 @@ export interface CountdownTimerProps {
   className?: string;
 }
 
-function formatHms(msRemaining: number): string {
-  if (msRemaining <= 0) return '00:00:00';
-  const totalSeconds = Math.floor(msRemaining / 1000);
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  return [hours, minutes, seconds].map((v) => String(v).padStart(2, '0')).join(':');
-}
-
 export function CountdownTimer({
   closingTime,
   nowMs,
-  prefix = 'Closes in',
+  prefix,
   className = '',
 }: CountdownTimerProps) {
+  const { lang, isBn } = useLanguage();
   const [internalNow, setInternalNow] = useState<number>(() => Date.now());
 
   useEffect(() => {
@@ -47,13 +41,20 @@ export function CountdownTimer({
       ? 'bg-discount-gold/25 text-dark-text border-discount-gold'
       : 'bg-fresh-green/10 text-primary-green border-fresh-green/30';
 
+  const resolvedPrefix = prefix ?? (isBn ? 'সময় বাকি' : 'Closes in');
+  const hms = formatRemainingHms(closingTime, activeNow, lang);
+
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold tabular-nums ${badgeTone} ${className}`}
     >
       <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
       <span>
-        {isExpired ? 'Expired (00:00:00)' : `${prefix} ${formatHms(remainingMs)}`}
+        {isExpired
+          ? isBn
+            ? 'সময় শেষ (০০:০০:০০)'
+            : 'Expired (00:00:00)'
+          : `${resolvedPrefix} ${hms}`}
       </span>
     </span>
   );
