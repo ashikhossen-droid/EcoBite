@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Pause, Play, Sparkles } from 'lucide-react';
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Pause,
+  Play,
+  Sparkles,
+} from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { formatBDT } from '../utils/format';
 import { formatDigits } from '../utils/i18n';
 
 interface PromoSlide {
@@ -18,6 +27,10 @@ interface PromoSlide {
   to: string;
   discountTextEn: string;
   discountTextBn: string;
+  samplePrice: number;
+  originalPrice: number;
+  areaEn: string;
+  areaBn: string;
 }
 
 const HERO_SLIDES: PromoSlide[] = [
@@ -30,11 +43,15 @@ const HERO_SLIDES: PromoSlide[] = [
     titleBn: 'গরম কাচ্চি ও বিরিয়ানিতে ৬০% পর্যন্ত ছাড়',
     subtitleEn: 'Reserve before kitchen closing in Dhanmondi, Gulshan & Uttara.',
     subtitleBn: 'ধানমন্ডি, গুলশান ও উত্তরার বিশ্বস্ত রেস্তোরাঁ থেকে নগদ পিকআপে সংগ্রহ করুন।',
-    ctaEn: 'Explore Biryani Deals',
-    ctaBn: 'বিরিয়ানি অফার দেখুন',
+    ctaEn: 'Explore Biryani',
+    ctaBn: 'বিরিয়ানি দেখুন',
     to: '/marketplace?category=Rice%20%26%20Biryani',
     discountTextEn: 'Up to 60% OFF',
     discountTextBn: 'সর্বোচ্চ ৬০% ছাড়',
+    samplePrice: 160,
+    originalPrice: 400,
+    areaEn: 'Dhanmondi',
+    areaBn: 'ধানমন্ডি',
   },
   {
     id: 'slide-bakery',
@@ -50,6 +67,10 @@ const HERO_SLIDES: PromoSlide[] = [
     to: '/marketplace?category=Bakery',
     discountTextEn: '50% Evening Drop',
     discountTextBn: 'সন্ধ্যায় ৫০% ছাড়',
+    samplePrice: 160,
+    originalPrice: 320,
+    areaEn: 'Gulshan',
+    areaBn: 'গুলশান',
   },
   {
     id: 'slide-desserts',
@@ -61,10 +82,14 @@ const HERO_SLIDES: PromoSlide[] = [
     subtitleEn: 'Save rich desserts before closing while supporting zero landfill waste.',
     subtitleBn: 'অতিরিক্ত মিষ্টি নষ্ট হওয়া রোধ করুন সাশ্রয়ী মূল্যে।',
     ctaEn: 'See Desserts',
-    ctaBn: 'মিষ্টি ও ডেজার্ট দেখুন',
+    ctaBn: 'মিষ্টি দেখুন',
     to: '/marketplace?category=Desserts',
     discountTextEn: 'Sweet Savings',
     discountTextBn: 'মিষ্টিতে বিশেষ ছাড়',
+    samplePrice: 160,
+    originalPrice: 320,
+    areaEn: 'Uttara',
+    areaBn: 'উত্তরা',
   },
   {
     id: 'slide-ngo',
@@ -75,11 +100,15 @@ const HERO_SLIDES: PromoSlide[] = [
     titleBn: 'অবিক্রীত খাবার পৌঁছে যায় যাচাইকৃত এনজিওতে',
     subtitleEn: 'Every neighborhood kitchen can donate safe leftovers within minutes.',
     subtitleBn: 'প্রতিটি এলাকার রেস্তোরাঁ নিরাপদ উদ্বৃত্ত খাবার এনজিওতে দান করতে পারে।',
-    ctaEn: 'Learn How It Works',
+    ctaEn: 'How It Works',
     ctaBn: 'বিস্তারিত জানুন',
     to: '/about',
-    discountTextEn: '100% Neighborhood Impact',
+    discountTextEn: 'Zero Food Waste',
     discountTextBn: 'সামাজিক খাদ্য সহায়তা',
+    samplePrice: 80,
+    originalPrice: 160,
+    areaEn: 'Mirpur',
+    areaBn: 'মিরপুর',
   },
 ];
 
@@ -120,7 +149,7 @@ export function HeroCarousel() {
 
   return (
     <div
-      className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-dark-text text-white shadow-sm"
+      className="relative overflow-hidden rounded-3xl border border-fresh-green/20 bg-white shadow-md"
       onMouseEnter={() => {
         setIsHovered(true);
       }}
@@ -130,20 +159,26 @@ export function HeroCarousel() {
       aria-roledescription="carousel"
       aria-label={isBn ? 'বিশেষ অফার ক্যারোজেল' : 'Featured deals carousel'}
     >
-      <div className="relative aspect-[16/11] w-full sm:aspect-[16/10] lg:aspect-[5/4]">
+      <div className="relative aspect-[4/3] w-full sm:aspect-[16/11]">
         <img
           src={current.imageUrl}
           alt={isBn ? current.titleBn : current.titleEn}
           className="h-full w-full object-cover transition duration-500"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/15" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/15" />
 
-        {/* Top badges & Play/Pause */}
-        <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full bg-discount-gold px-3 py-1 text-xs font-bold text-primary-green shadow-xs">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            {isBn ? current.discountTextBn : current.discountTextEn}
-          </span>
+        {/* Top Row: Discount Pill + Area & Play/Pause */}
+        <div className="absolute inset-x-3.5 top-3.5 flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 rounded-full bg-discount-gold px-3 py-1 text-xs font-bold text-primary-green shadow-xs">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              {isBn ? current.discountTextBn : current.discountTextEn}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
+              <Clock className="h-3 w-3 text-discount-gold" aria-hidden="true" />
+              {isBn ? current.areaBn : current.areaEn}
+            </span>
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -159,7 +194,7 @@ export function HeroCarousel() {
                   : 'Pause carousel'
             }
             aria-pressed={userPaused}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-xs transition hover:bg-black/75"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs transition hover:bg-black/80"
           >
             {userPaused ? (
               <Play className="h-4 w-4" aria-hidden="true" />
@@ -170,67 +205,82 @@ export function HeroCarousel() {
         </div>
 
         {/* Slide Content */}
-        <div className="absolute inset-x-4 bottom-12 space-y-1.5">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-discount-gold">
+        <div className="absolute inset-x-4 bottom-4 space-y-2">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-discount-gold">
             {isBn ? current.badgeBn : current.badgeEn}
           </p>
           <h2 className="text-lg font-bold leading-snug text-white sm:text-xl">
             {isBn ? current.titleBn : current.titleEn}
           </h2>
-          <p className="line-clamp-2 text-xs text-white/85 sm:text-sm">
+          <p className="line-clamp-2 text-xs text-white/85">
             {isBn ? current.subtitleBn : current.subtitleEn}
           </p>
-          <div className="pt-1">
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="inline-flex items-baseline gap-2 rounded-lg bg-white/95 px-3 py-1.5 shadow-xs">
+              <span className="text-base font-bold text-primary-green">
+                {formatBDT(current.samplePrice, lang)}
+              </span>
+              <span className="text-xs text-dark-text/50 line-through">
+                {formatBDT(current.originalPrice, lang)}
+              </span>
+            </div>
+
             <Link
               to={current.to}
-              className="inline-flex min-h-[36px] items-center rounded-lg bg-fresh-green px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-fresh-green/90"
+              className="inline-flex min-h-[38px] items-center gap-1 rounded-lg bg-fresh-green px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-fresh-green/90"
             >
-              {isBn ? current.ctaBn : current.ctaEn}
+              <span>{isBn ? current.ctaBn : current.ctaEn}</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
         </div>
+      </div>
 
-        {/* Bottom Controls: Prev, Dots, Next */}
-        <div className="absolute inset-x-3 bottom-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            {HERO_SLIDES.map((slide, idx) => (
-              <button
-                key={slide.id}
-                type="button"
-                onClick={() => {
-                  setActiveIndex(idx);
-                }}
-                aria-label={
-                  isBn
-                    ? `স্লাইড ${formatDigits(idx + 1, lang)}`
-                    : `Go to slide ${String(idx + 1)}`
-                }
-                aria-current={idx === activeIndex}
-                className={`h-2 rounded-full transition-all ${
-                  idx === activeIndex ? 'w-6 bg-discount-gold' : 'w-2 bg-white/55 hover:bg-white'
-                }`}
-              />
-            ))}
-          </div>
+      {/* Bottom Thumbnail Strip + Arrows */}
+      <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-white px-3 py-2.5">
+        <div className="flex items-center gap-1.5">
+          {HERO_SLIDES.map((slide, idx) => (
+            <button
+              key={slide.id}
+              type="button"
+              onClick={() => {
+                setActiveIndex(idx);
+              }}
+              aria-label={
+                isBn
+                  ? `স্লাইড ${formatDigits(idx + 1, lang)}`
+                  : `Go to slide ${String(idx + 1)}`
+              }
+              aria-current={idx === activeIndex}
+              className={`h-9 w-12 overflow-hidden rounded-lg border-2 transition ${
+                idx === activeIndex
+                  ? 'border-primary-green ring-2 ring-fresh-green/30'
+                  : 'border-transparent opacity-65 hover:opacity-100'
+              }`}
+            >
+              <img src={slide.imageUrl} alt="" className="h-full w-full object-cover" />
+            </button>
+          ))}
+        </div>
 
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={goPrev}
-              aria-label={isBn ? 'আগের স্লাইড' : 'Previous slide'}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white transition hover:bg-black/80"
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={goNext}
-              aria-label={isBn ? 'পরের স্লাইড' : 'Next slide'}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white transition hover:bg-black/80"
-            >
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={goPrev}
+            aria-label={isBn ? 'আগের স্লাইড' : 'Previous slide'}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-soft-bg text-dark-text transition hover:border-fresh-green hover:text-primary-green"
+          >
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={goNext}
+            aria-label={isBn ? 'পরের স্লাইড' : 'Next slide'}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-soft-bg text-dark-text transition hover:border-fresh-green hover:text-primary-green"
+          >
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
       </div>
     </div>

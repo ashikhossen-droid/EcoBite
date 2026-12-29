@@ -33,3 +33,37 @@
     }
   }
 }
+
+@keyframes ecobite-marquee-rtl {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes ecobite-marquee-ltr {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ecobite-marquee-rtl {
+  animation: ecobite-marquee-rtl 36s linear infinite;
+  will-change: transform;
+}
+
+.ecobite-marquee-ltr {
+  animation: ecobite-marquee-ltr 36s linear infinite;
+  will-change: transform;
+}
+
+.ecobite-marquee-group:hover .ecobite-marquee-track,
+.ecobite-marquee-group:focus-within .ecobite-marquee-track,
+.ecobite-marquee-paused .ecobite-marquee-track {
+  animation-play-state: paused;
+}

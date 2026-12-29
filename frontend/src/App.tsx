@@ -3,6 +3,7 @@ import { useAuth } from './context/AuthContext';
 import { getDashboardPathForRole } from './utils/roles';
 import { Navbar } from './components/Navbar';
 import { MobileBottomNav } from './components/MobileBottomNav';
+import { ScrollToTopButton } from './components/ScrollToTopButton';
 import { Footer } from './components/Footer';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
@@ -92,6 +93,7 @@ export default function App() {
       <div className="pb-14 md:pb-0">
         <Footer />
       </div>
+      <ScrollToTopButton />
       <MobileBottomNav />
     </div>
   );

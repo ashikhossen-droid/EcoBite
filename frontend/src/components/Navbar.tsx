@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Globe, LayoutDashboard, Leaf, LogOut, Menu, RotateCcw, X } from 'lucide-react';
+import { Globe, Heart, LayoutDashboard, Leaf, LogOut, Menu, RotateCcw, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useFavorites } from '../context/FavoritesContext';
 import { useLanguage } from '../context/LanguageContext';
 import { isMockMode, resetDemoData } from '../services/auth';
-import { translateRole } from '../utils/i18n';
+import { formatDigits, translateRole } from '../utils/i18n';
 import { getDashboardPathForRole } from '../utils/roles';
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, isAuthenticated, logout } = useAuth();
+  const { favoriteIds } = useFavorites();
   const { lang, isBn, setLang } = useLanguage();
   const navigate = useNavigate();
   const mockEnabled = isMockMode();
@@ -112,6 +114,15 @@ export function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-2 lg:flex">
+          <Link
+            to="/marketplace?fav=1"
+            aria-label={isBn ? 'পছন্দের খাবার' : 'Saved favorites'}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-dark-text transition hover:border-red-300 hover:text-red-600"
+          >
+            <Heart className="h-3.5 w-3.5 text-red-500" aria-hidden="true" />
+            <span>{formatDigits(favoriteIds.length, lang)}</span>
+          </Link>
+
           {langSwitcher}
 
           {mockEnabled && (

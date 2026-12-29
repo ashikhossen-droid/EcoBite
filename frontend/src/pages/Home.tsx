@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -8,13 +8,15 @@ import {
   Croissant,
   Flame,
   HeartHandshake,
-  Leaf,
   MapPin,
+  Search,
+  ShieldCheck,
   ShoppingBag,
   Sparkles,
   Store,
   Utensils,
 } from 'lucide-react';
+import { CategoryMarqueeSection } from '../components/CategoryMarqueeSection';
 import { FoodCard } from '../components/FoodCard';
 import { FoodRailCarousel } from '../components/FoodRailCarousel';
 import { HeroCarousel } from '../components/HeroCarousel';
@@ -44,6 +46,7 @@ export default function HomePage() {
   const navigate = useNavigate();
   const nowMs = useNow(1000);
   const { lang, isBn } = useLanguage();
+  const [heroSearch, setHeroSearch] = useState('');
 
   const fetchDeals = useCallback(() => getFoods({ sort: 'highest_discount' }), []);
   const fetchStats = useCallback(() => getPublicStats(), []);
@@ -62,44 +65,141 @@ export default function HomePage() {
     return acc;
   }, {});
 
+  const handleHeroSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = heroSearch.trim();
+    navigate(q ? `/marketplace?search=${encodeURIComponent(q)}` : '/marketplace');
+  };
+
   return (
     <div className="mx-auto max-w-6xl space-y-12 px-4 py-8">
-      {/* Hero + Auto Carousel */}
-      <section className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8 lg:p-10">
-        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-7">
-            <span className="inline-flex items-center gap-2 rounded-full bg-fresh-green/10 px-3 py-1 text-xs font-semibold text-primary-green">
-              <Leaf className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
-              {isBn ? 'ঢাকা উদ্বৃত্ত খাবার মার্কেটপ্লেস' : 'Dhaka Surplus Food Marketplace'}
-            </span>
-            <h1 className="text-3xl font-bold tracking-tight text-dark-text sm:text-5xl">
-              {isBn
-                ? 'খাবার বাঁচান। টাকা বাঁচান। পৃথিবী বাঁচান।'
-                : 'Save Food. Save Money. Save the Planet.'}
+      {/* World-Class Editorial Organic Hero */}
+      <section className="relative overflow-hidden rounded-3xl border border-fresh-green/20 bg-gradient-to-br from-white via-[#F6FAF7] to-[#E9F3EC] p-6 shadow-sm sm:p-8 lg:p-10">
+        <div
+          className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-fresh-green/10 blur-2xl"
+          aria-hidden="true"
+        />
+        <div className="relative grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+          <div className="space-y-5 lg:col-span-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-fresh-green/25 bg-white/90 px-3.5 py-1 text-xs font-bold text-primary-green shadow-xs">
+              <span className="h-2 w-2 rounded-full bg-fresh-green" aria-hidden="true" />
+              <span>
+                {isBn
+                  ? 'ঢাকার ৫টি এলাকায় লাইভ ডিল চলছে'
+                  : 'Live Surplus Deals Across 5 Dhaka Areas'}
+              </span>
+            </div>
+
+            <h1 className="text-3xl font-bold leading-[1.18] tracking-tight text-dark-text sm:text-5xl">
+              {isBn ? (
+                <>
+                  খাবার বাঁচান।{' '}
+                  <span className="text-primary-green underline decoration-discount-gold decoration-4 underline-offset-4">
+                    টাকা বাঁচান।
+                  </span>{' '}
+                  পৃথিবী বাঁচান।
+                </>
+              ) : (
+                <>
+                  Save Food.{' '}
+                  <span className="text-primary-green underline decoration-discount-gold decoration-4 underline-offset-4">
+                    Save Money.
+                  </span>{' '}
+                  Save the Planet.
+                </>
+              )}
             </h1>
-            <p className="text-base leading-relaxed text-dark-text/75 sm:text-lg">
+
+            <p className="text-base leading-relaxed text-dark-text/80 sm:text-lg">
               {isBn
-                ? 'দোকান বন্ধের আগে বিশ্বস্ত রেস্তোরাঁ থেকে ৬০% পর্যন্ত ছাড়ে তাজা খাবার রিজার্ভ করুন ও দোকানে গিয়ে নগদ পরিশোধে সংগ্রহ করুন; বাকি খাবার যাচাইকৃত এনজিওতে দান করা হয়।'
-                : 'Rescue fresh closing-time meals from trusted neighborhood restaurants at up to 60% off with Cash on Pickup, while helping direct unsold food to verified local NGOs.'}
+                ? 'দোকান বন্ধের আগে বিশ্বস্ত রেস্তোরাঁ থেকে ৬০% পর্যন্ত ছাড়ে তাজা খাবার রিজার্ভ করুন ও দোকানে গিয়ে নগদ পরিশোধে সংগ্রহ করুন।'
+                : 'Rescue fresh closing-time meals from verified neighborhood kitchens at up to 60% off—zero online prepayment, pay cash at pickup.'}
             </p>
-            <div className="flex flex-wrap gap-3 pt-2">
+
+            {/* Interactive Hero Search Bar */}
+            <form
+              onSubmit={handleHeroSearch}
+              className="flex flex-col gap-2 rounded-2xl border border-slate-200/90 bg-white p-2 shadow-xs sm:flex-row sm:items-center"
+            >
+              <div className="relative flex-1">
+                <label htmlFor="hero-search" className="sr-only">
+                  {isBn ? 'খাবার বা রেস্তোরাঁ খুঁজুন' : 'Search food or restaurant'}
+                </label>
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-dark-text/45"
+                  aria-hidden="true"
+                />
+                <input
+                  id="hero-search"
+                  type="search"
+                  value={heroSearch}
+                  onChange={(e) => {
+                    setHeroSearch(e.target.value);
+                  }}
+                  placeholder={
+                    isBn
+                      ? 'কাচ্চি, বার্গার, বেকারি বা এলাকা খুঁজুন...'
+                      : 'Search kacchi, bakery, burger, or area...'
+                  }
+                  className="h-11 w-full rounded-xl bg-transparent pr-3 pl-9 text-sm text-dark-text focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary-green px-5 text-sm font-semibold text-white transition hover:bg-primary-green/90"
+              >
+                <span>{isBn ? 'খুঁজুন' : 'Search Meals'}</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </form>
+
+            {/* Dual CTA + Quick Trust Bar */}
+            <div className="flex flex-wrap items-center gap-3">
               <Link
                 to="/marketplace"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary-green px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-green/90"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-fresh-green px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-fresh-green/90"
               >
-                <span>{isBn ? 'মার্কেটপ্লেস দেখুন' : 'Browse Marketplace'}</span>
+                <span>{isBn ? 'সব ডিল দেখুন' : 'Browse All Deals'}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link
                 to="/register?role=RESTAURANT"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-dark-text transition hover:bg-soft-bg"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-dark-text transition hover:border-fresh-green hover:bg-soft-bg"
               >
                 <Store className="h-4 w-4 text-primary-green" aria-hidden="true" />
-                <span>{isBn ? 'রেস্তোরাঁ হিসেবে যুক্ত হোন' : 'Join as a Restaurant'}</span>
+                <span>{isBn ? 'রেস্তোরাঁ যুক্ত করুন' : 'Partner Kitchen'}</span>
               </Link>
             </div>
 
-            <div className="border-t border-slate-100 pt-4">
+            <div className="grid grid-cols-3 gap-2 rounded-2xl border border-fresh-green/15 bg-white/80 p-3 text-center">
+              <div>
+                <p className="text-base font-bold text-primary-green sm:text-lg">
+                  {formatDigits(allDeals.length > 0 ? allDeals.length : 54, lang)}+
+                </p>
+                <p className="text-[11px] font-medium text-dark-text/70">
+                  {isBn ? 'লাইভ খাবার' : 'Live Meals'}
+                </p>
+              </div>
+              <div className="border-x border-slate-200/80">
+                <p className="text-base font-bold text-primary-green sm:text-lg">
+                  {isBn ? '৬০% পর্যন্ত' : 'Up to 60%'}
+                </p>
+                <p className="text-[11px] font-medium text-dark-text/70">
+                  {isBn ? 'ডায়নামিক ছাড়' : 'Closing Tiers'}
+                </p>
+              </div>
+              <div>
+                <p className="inline-flex items-center justify-center gap-1 text-base font-bold text-primary-green sm:text-lg">
+                  <ShieldCheck className="h-4 w-4 text-fresh-green" aria-hidden="true" />
+                  <span>{isBn ? 'নগদ' : 'Cash'}</span>
+                </p>
+                <p className="text-[11px] font-medium text-dark-text/70">
+                  {isBn ? 'দোকানে পরিশোধ' : 'At Pickup'}
+                </p>
+              </div>
+            </div>
+
+            <div className="border-t border-fresh-green/15 pt-3">
               <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-dark-text/70">
                 <MapPin className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
                 {isBn ? 'এলাকা অনুযায়ী দ্রুত খুঁজুন:' : 'Quick jump by Dhaka neighborhood:'}
@@ -109,7 +209,7 @@ export default function HomePage() {
                   <Link
                     key={areaName}
                     to={`/marketplace?area=${encodeURIComponent(areaName)}`}
-                    className="inline-flex min-h-[34px] items-center rounded-full border border-slate-200 bg-soft-bg px-3.5 py-1 text-xs font-semibold text-dark-text transition hover:border-fresh-green hover:bg-fresh-green/10 hover:text-primary-green"
+                    className="inline-flex min-h-[34px] items-center rounded-full border border-slate-200 bg-white px-3.5 py-1 text-xs font-semibold text-dark-text transition hover:border-fresh-green hover:bg-fresh-green/10 hover:text-primary-green"
                   >
                     {translateArea(areaName, lang)}
                   </Link>
@@ -118,7 +218,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-6">
             <HeroCarousel />
           </div>
         </div>
@@ -303,6 +403,11 @@ export default function HomePage() {
           </div>
         )}
       </section>
+
+      {/* Alternating RTL / LTR Live Category Carousels */}
+      {!dealsState.isLoading && !dealsState.error && allDeals.length > 0 && (
+        <CategoryMarqueeSection foods={allDeals} nowMs={nowMs} />
+      )}
 
       {/* Partner Restaurants Strip */}
       {!dealsState.isLoading && !dealsState.error && allDeals.length > 0 && (
