@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
   AlertTriangle,
+  BarChart3,
   CheckCircle2,
   Clock,
   Copy,
@@ -535,6 +536,145 @@ export default function RestaurantDashboard() {
                 {verifyFeedback.message}
               </div>
             )}
+          </section>
+
+          {/* Visual Waste & Sales SVG Analytics */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="flex items-center gap-2 text-lg font-bold text-dark-text">
+                  <BarChart3 className="h-5 w-5 text-fresh-green" aria-hidden="true" />
+                  {isBn ? 'বিক্রি ও বর্জ্য সাশ্রয় বিশ্লেষণ' : 'Waste & Sales Analytics'}
+                </h2>
+                <p className="text-xs text-dark-text/70">
+                  {isBn
+                    ? 'ক্যাটাগরি অনুযায়ী সক্রিয় স্টক ও খাদ্য উদ্ধারের অনুপাত'
+                    : 'Live unit breakdown by category and meal rescue outcome split'}
+                </p>
+              </div>
+            </div>
+
+            {(() => {
+              const soldUnits = orders
+                .filter((o) => o.status === 'COMPLETED' || o.status === 'CONFIRMED')
+                .reduce((sum, o) => sum + o.quantity, 0);
+              const donatedUnits = donations.reduce((sum, d) => sum + d.quantity, 0);
+              const activeUnits = foods.reduce((sum, f) => sum + f.quantity, 0);
+              const totalFlow = Math.max(1, soldUnits + donatedUnits + activeUnits);
+              const soldPct = Math.round((soldUnits / totalFlow) * 100);
+              const donatedPct = Math.round((donatedUnits / totalFlow) * 100);
+              const activePct = Math.max(0, 100 - soldPct - donatedPct);
+
+              const catTotals = CATEGORIES.map((cat) => {
+                const units = foods
+                  .filter((f) => f.category === cat)
+                  .reduce((sum, f) => sum + f.quantity, 0);
+                return { category: cat, units };
+              });
+              const maxCatUnits = Math.max(1, ...catTotals.map((c) => c.units));
+
+              return (
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                  {/* Category SVG Bar Chart */}
+                  <div className="space-y-2.5">
+                    <p className="text-xs font-bold uppercase tracking-wide text-dark-text/70">
+                      {isBn ? 'ক্যাটাগরি অনুযায়ী অবশিষ্ট ইউনিট' : 'Active Units by Category'}
+                    </p>
+                    <div className="space-y-2">
+                      {catTotals.map((row) => {
+                        const widthPct = Math.round((row.units / maxCatUnits) * 100);
+                        return (
+                          <div key={row.category} className="space-y-1">
+                            <div className="flex justify-between text-xs font-medium text-dark-text">
+                              <span>{translateCategory(row.category, lang)}</span>
+                              <span className="font-bold text-primary-green">
+                                {formatDigits(row.units, lang)}
+                              </span>
+                            </div>
+                            <svg
+                              viewBox="0 0 100 6"
+                              preserveAspectRatio="none"
+                              className="h-2.5 w-full overflow-hidden rounded-full bg-soft-bg"
+                              role="img"
+                              aria-label={`${translateCategory(row.category, lang)}: ${String(row.units)}`}
+                            >
+                              <rect x="0" y="0" width="100" height="6" rx="3" fill="#EFF4F1" />
+                              <rect
+                                x="0"
+                                y="0"
+                                width={String(widthPct)}
+                                height="6"
+                                rx="3"
+                                fill="#16A36A"
+                              />
+                            </svg>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Outcome Split Bar */}
+                  <div className="flex flex-col justify-between space-y-4 rounded-xl border border-slate-100 bg-soft-bg/70 p-4">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wide text-dark-text/70">
+                        {isBn ? 'উদ্বৃত্ত খাবারের পরিণতি অনুপাত' : 'Surplus Outcome Distribution'}
+                      </p>
+                      <svg
+                        viewBox="0 0 100 10"
+                        preserveAspectRatio="none"
+                        className="mt-3 h-4 w-full overflow-hidden rounded-full"
+                        role="img"
+                        aria-label={isBn ? 'বিক্রিত, দান ও সক্রিয় স্টক অনুপাত' : 'Sold, donated, and active ratio'}
+                      >
+                        <rect x="0" y="0" width={String(soldPct)} height="10" fill="#123C2B" />
+                        <rect
+                          x={String(soldPct)}
+                          y="0"
+                          width={String(donatedPct)}
+                          height="10"
+                          fill="#F2AE38"
+                        />
+                        <rect
+                          x={String(soldPct + donatedPct)}
+                          y="0"
+                          width={String(activePct)}
+                          height="10"
+                          fill="#16A36A"
+                        />
+                      </svg>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                      <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+                        <p className="font-bold text-primary-green">
+                          {formatDigits(soldUnits, lang)} ({formatDigits(soldPct, lang)}%)
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-dark-text/70">
+                          {isBn ? 'বিক্রিত/বুকড' : 'Reserved/Sold'}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+                        <p className="font-bold text-dark-text">
+                          {formatDigits(donatedUnits, lang)} ({formatDigits(donatedPct, lang)}%)
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-dark-text/70">
+                          {isBn ? 'এনজিও দান' : 'Donated'}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-slate-200 bg-white p-2.5">
+                        <p className="font-bold text-fresh-green">
+                          {formatDigits(activeUnits, lang)} ({formatDigits(activePct, lang)}%)
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-dark-text/70">
+                          {isBn ? 'সক্রিয় স্টক' : 'Active Stock'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </section>
 
           {/* Tabs */}

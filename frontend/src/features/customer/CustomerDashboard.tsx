@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Check, Copy, Heart, Leaf, MapPin, QrCode, ShoppingBag, Store, XCircle } from 'lucide-react';
+import { Award, Check, Copy, Heart, Leaf, MapPin, QrCode, ShoppingBag, Store, XCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useFavorites } from '../../context/FavoritesContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -172,6 +172,79 @@ export default function CustomerDashboard() {
         </div>
       </section>
 
+      {/* Eco Saver Badges & Streak */}
+      <section className="rounded-2xl border border-fresh-green/20 bg-gradient-to-r from-white to-[#F2F8F4] p-4 shadow-xs">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-1.5 text-sm font-bold text-dark-text">
+            <Award className="h-4 w-4 text-discount-gold" aria-hidden="true" />
+            {isBn ? 'ইকো সেভার ব্যাজ ও অর্জন' : 'Eco Saver Badges & Streak'}
+          </h2>
+          <span className="text-xs font-semibold text-primary-green">
+            {isBn
+              ? `${formatDigits(rescuedMealsCount, lang)}টি খাবার উদ্ধার হয়েছে`
+              : `${String(rescuedMealsCount)} meals rescued`}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          {[
+            {
+              id: 'first',
+              unlocked: rescuedMealsCount >= 1,
+              titleEn: 'First Rescue',
+              titleBn: 'প্রথম উদ্ধার',
+              reqEn: '1+ meal',
+              reqBn: '১+ খাবার',
+            },
+            {
+              id: 'saver',
+              unlocked: rescuedMealsCount >= 3,
+              titleEn: 'Food Saver',
+              titleBn: 'ফুড সেভার',
+              reqEn: '3+ meals',
+              reqBn: '৩+ খাবার',
+            },
+            {
+              id: 'champion',
+              unlocked: rescuedMealsCount >= 5,
+              titleEn: 'Eco Champion',
+              titleBn: 'ইকো চ্যাম্পিয়ন',
+              reqEn: '5+ meals',
+              reqBn: '৫+ খাবার',
+            },
+            {
+              id: 'trusted',
+              unlocked: orders.some((o) => o.status === 'COMPLETED'),
+              titleEn: 'Trusted Pickup',
+              titleBn: 'বিশ্বস্ত পিকআপ',
+              reqEn: '1+ completed',
+              reqBn: '১+ সম্পন্ন',
+            },
+          ].map((badge) => (
+            <div
+              key={badge.id}
+              className={`rounded-xl border px-3 py-2.5 text-xs transition ${
+                badge.unlocked
+                  ? 'border-fresh-green/40 bg-white font-semibold text-dark-text shadow-xs'
+                  : 'border-slate-200/70 bg-soft-bg/60 text-dark-text/55'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span>{isBn ? badge.titleBn : badge.titleEn}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                    badge.unlocked
+                      ? 'bg-fresh-green/15 text-primary-green'
+                      : 'bg-slate-200/70 text-dark-text/60'
+                  }`}
+                >
+                  {badge.unlocked ? (isBn ? 'অর্জিত' : 'Earned') : isBn ? badge.reqBn : badge.reqEn}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* Tabs */}
       <div
         role="tablist"
@@ -275,6 +348,7 @@ export default function CustomerDashboard() {
                     name: food.name,
                     nameBn: food.nameBn,
                     category: food.category,
+                    restaurantId: food.restaurantId,
                     restaurantName: food.restaurantName,
                     area: food.area,
                     imageUrl: food.imageUrl,

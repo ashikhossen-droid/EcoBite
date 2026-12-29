@@ -8,6 +8,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { isMockMode, resetDemoData } from '../services/auth';
 import { formatDigits, translateRole } from '../utils/i18n';
 import { getDashboardPathForRole } from '../utils/roles';
+import { NotificationBell } from './NotificationBell';
 
 export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -26,7 +27,7 @@ export function Navbar() {
   ];
 
   const navItemClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-lg px-3 py-2 text-sm font-medium transition whitespace-nowrap ${
+    `rounded-lg px-2.5 py-2 text-sm font-medium transition whitespace-nowrap ${
       isActive
         ? 'bg-fresh-green/10 font-semibold text-primary-green'
         : 'text-dark-text/80 hover:bg-soft-bg hover:text-dark-text'
@@ -94,7 +95,7 @@ export function Navbar() {
             <span className="block text-lg font-bold tracking-tight text-primary-green">
               EcoBite
             </span>
-            <span className="hidden text-[11px] font-medium text-dark-text/60 sm:block">
+            <span className="hidden text-[11px] font-medium text-dark-text/60 2xl:block">
               {isBn ? 'ভালো খাবার, কম দাম' : 'Smart Surplus Food'}
             </span>
           </div>
@@ -113,11 +114,12 @@ export function Navbar() {
           )}
         </nav>
 
-        <div className="hidden items-center gap-2 lg:flex">
+        <div className="hidden items-center gap-1.5 lg:flex">
+          <NotificationBell />
           <Link
             to="/marketplace?fav=1"
             aria-label={isBn ? 'পছন্দের খাবার' : 'Saved favorites'}
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-dark-text transition hover:border-red-300 hover:text-red-600"
+            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-dark-text transition hover:border-red-300 hover:text-red-600"
           >
             <Heart className="h-3.5 w-3.5 text-red-500" aria-hidden="true" />
             <span>{formatDigits(favoriteIds.length, lang)}</span>
@@ -129,11 +131,11 @@ export function Navbar() {
             <button
               type="button"
               onClick={handleResetDemo}
+              aria-label={isBn ? 'ডেমো ডেটা রিসেট করুন' : 'Reset mock demo data'}
               title={isBn ? 'ডেমো ডেটা রিসেট করুন' : 'Reset mock demo data'}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-dark-text/80 transition hover:bg-soft-bg whitespace-nowrap"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-dark-text/80 transition hover:bg-soft-bg hover:text-primary-green"
             >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isBn ? 'ডেমো রিসেট' : 'Reset demo data'}</span>
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
 
@@ -141,10 +143,10 @@ export function Navbar() {
             <>
               <Link
                 to={dashboardPath}
-                className="inline-flex min-h-[38px] items-center gap-2 rounded-lg bg-fresh-green/10 px-3 py-1.5 text-sm font-semibold text-primary-green transition hover:bg-fresh-green/20"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-fresh-green/10 px-2.5 py-1.5 text-sm font-semibold text-primary-green transition hover:bg-fresh-green/20"
               >
                 <LayoutDashboard className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="max-w-[110px] truncate">{user.name}</span>
+                <span className="max-w-[85px] truncate xl:max-w-[110px]">{user.name}</span>
                 <span className="rounded-full bg-primary-green px-2 py-0.5 text-[10px] font-bold text-white">
                   {translateRole(user.role, lang)}
                 </span>
@@ -153,7 +155,7 @@ export function Navbar() {
                 type="button"
                 onClick={handleLogout}
                 aria-label={isBn ? 'লগআউট' : 'Log out'}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-dark-text transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 whitespace-nowrap"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-semibold text-dark-text transition hover:border-red-200 hover:bg-red-50 hover:text-red-700 whitespace-nowrap"
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 <span>{isBn ? 'লগআউট' : 'Logout'}</span>
@@ -178,7 +180,8 @@ export function Navbar() {
         </div>
 
         {/* Mobile / Tablet controls */}
-        <div className="flex items-center gap-2 lg:hidden">
+        <div className="flex items-center gap-1.5 lg:hidden">
+          <NotificationBell />
           {langSwitcher}
           <button
             type="button"

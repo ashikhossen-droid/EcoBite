@@ -98,6 +98,7 @@ export function FoodRailCarousel({ foods, nowMs }: FoodRailCarouselProps) {
                   name: food.name,
                   nameBn: food.nameBn,
                   category: food.category,
+                  restaurantId: food.restaurantId,
                   restaurantName: food.restaurantName,
                   area: food.area,
                   imageUrl: food.imageUrl,

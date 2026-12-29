@@ -283,6 +283,7 @@ export default function HomePage() {
                   name: food.name,
                   nameBn: food.nameBn,
                   category: food.category,
+                  restaurantId: food.restaurantId,
                   restaurantName: food.restaurantName,
                   area: food.area,
                   imageUrl: food.imageUrl,
@@ -335,12 +336,12 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Impact Stats */}
-      <section className="rounded-2xl bg-primary-green p-6 text-white shadow-sm sm:p-8">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      {/* Impact Stats Bento Grid */}
+      <section className="rounded-3xl bg-primary-green p-6 text-white shadow-sm sm:p-8">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-2xl font-bold">
-              {isBn ? 'আমাদের সম্মিলিত প্রভাব' : 'Community Impact'}
+              {isBn ? 'আমাদের সম্মিলিত প্রভাব' : 'Community Impact Bento'}
             </h2>
             <p className="text-sm text-white/80">
               {isBn
@@ -356,7 +357,7 @@ export default function HomePage() {
         {statsState.isLoading ? (
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="h-20 animate-pulse rounded-xl bg-white/10" />
+              <div key={n} className="h-24 animate-pulse rounded-2xl bg-white/10" />
             ))}
           </div>
         ) : statsState.error || !statsState.data ? (
@@ -367,38 +368,84 @@ export default function HomePage() {
             }}
           />
         ) : (
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <div className="rounded-xl bg-white/10 p-4">
-              <p className="text-xs font-medium text-white/80">
-                {isBn ? 'বাঁচানো খাবার' : 'Meals Saved'}
-              </p>
-              <p className="mt-1 text-2xl font-bold sm:text-3xl">
-                {formatDigits(statsState.data.mealsSaved.toLocaleString('en-US'), lang)}
-              </p>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            {/* Large Featured Bento Card */}
+            <div className="flex flex-col justify-between rounded-2xl border border-white/15 bg-white/10 p-5 lg:col-span-5">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-discount-gold px-3 py-1 text-xs font-bold text-primary-green">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  {isBn ? 'মোট খাদ্য অপচয় রোধ' : 'Total Food Rescued'}
+                </span>
+                <p className="mt-3 text-4xl font-bold sm:text-5xl">
+                  {formatDigits(statsState.data.mealsSaved.toLocaleString('en-US'), lang)}
+                </p>
+                <p className="mt-1 text-sm text-white/80">
+                  {isBn
+                    ? 'তাজা খাবারের প্যাক নষ্ট হওয়া থেকে বাঁচানো হয়েছে'
+                    : 'Fresh meal packs rescued from landfill waste'}
+                </p>
+              </div>
+              <div className="mt-5 space-y-1.5 border-t border-white/15 pt-4">
+                <div className="flex justify-between text-xs font-semibold text-white/85">
+                  <span>{isBn ? 'পরিবেশ সুরক্ষা CO₂ হ্রাস' : 'Estimated CO₂ Avoided'}</span>
+                  <span>
+                    {isBn
+                      ? `${formatDigits(Math.round(statsState.data.mealsSaved * 2.5).toLocaleString('en-US'), lang)} কেজি`
+                      : `${Math.round(statsState.data.mealsSaved * 2.5).toLocaleString('en-US')} kg`}
+                  </span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/15">
+                  <div className="h-full w-4/5 rounded-full bg-discount-gold" />
+                </div>
+              </div>
             </div>
-            <div className="rounded-xl bg-white/10 p-4">
-              <p className="text-xs font-medium text-white/80">
-                {isBn ? 'ক্রেতাদের সাশ্রয়' : 'Customer Savings'}
-              </p>
-              <p className="mt-1 text-2xl font-bold sm:text-3xl">
-                {formatBDT(statsState.data.moneySavedBdt, lang)}
-              </p>
-            </div>
-            <div className="rounded-xl bg-white/10 p-4">
-              <p className="text-xs font-medium text-white/80">
-                {isBn ? 'যাচাইকৃত রেস্তোরাঁ' : 'Verified Restaurants'}
-              </p>
-              <p className="mt-1 text-2xl font-bold sm:text-3xl">
-                {formatDigits(statsState.data.activeRestaurants, lang)}
-              </p>
-            </div>
-            <div className="rounded-xl bg-white/10 p-4">
-              <p className="text-xs font-medium text-white/80">
-                {isBn ? 'সহযোগী এনজিও' : 'Partner NGOs'}
-              </p>
-              <p className="mt-1 text-2xl font-bold sm:text-3xl">
-                {formatDigits(statsState.data.partnerNgos, lang)}
-              </p>
+
+            {/* 4 Bento Sub-Cards */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
+              <div className="rounded-2xl border border-white/15 bg-white/10 p-5">
+                <p className="text-xs font-semibold text-white/80">
+                  {isBn ? 'ক্রেতাদের সাশ্রয়' : 'Customer Savings'}
+                </p>
+                <p className="mt-1.5 text-3xl font-bold text-discount-gold">
+                  {formatBDT(statsState.data.moneySavedBdt, lang)}
+                </p>
+                <p className="mt-1 text-xs text-white/75">
+                  {isBn ? '৬০% পর্যন্ত ডাইনামিক ছাড়ে সাশ্রয়' : 'Saved via dynamic closing-time tiers'}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-white/15 bg-white/10 p-5">
+                <p className="text-xs font-semibold text-white/80">
+                  {isBn ? 'যাচাইকৃত রেস্তোরাঁ' : 'Verified Restaurants'}
+                </p>
+                <p className="mt-1.5 text-3xl font-bold">
+                  {formatDigits(statsState.data.activeRestaurants, lang)}
+                </p>
+                <p className="mt-1 text-xs text-white/75">
+                  {isBn ? 'ঢাকার ৫টি এলাকায় সক্রিয় কিচেন' : 'Active kitchens in 5 Dhaka zones'}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-white/15 bg-white/10 p-5">
+                <p className="text-xs font-semibold text-white/80">
+                  {isBn ? 'সহযোগী এনজিও' : 'Partner NGOs'}
+                </p>
+                <p className="mt-1.5 text-3xl font-bold">
+                  {formatDigits(statsState.data.partnerNgos, lang)}
+                </p>
+                <p className="mt-1 text-xs text-white/75">
+                  {isBn ? 'অবিক্রীত খাবার বিতরণে যুক্ত' : 'Collecting safe unsold leftovers'}
+                </p>
+              </div>
+              <div className="flex flex-col justify-between rounded-2xl border border-white/15 bg-white/10 p-5">
+                <p className="text-xs font-semibold text-white/80">
+                  {isBn ? 'পেমেন্ট ও নিরাপত্তা' : 'Zero Prepay Model'}
+                </p>
+                <p className="mt-1.5 text-xl font-bold text-white">
+                  {isBn ? 'দোকানে গিয়ে নগদ দিন' : '100% Cash on Pickup'}
+                </p>
+                <p className="mt-1 text-xs text-white/75">
+                  {isBn ? '৬ সংখ্যার কোডে নিরাপদ হ্যান্ডঅফ' : 'Verified by 6-digit counter codes'}
+                </p>
+              </div>
             </div>
           </div>
         )}

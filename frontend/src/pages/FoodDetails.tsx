@@ -405,7 +405,12 @@ export default function FoodDetailsPage() {
                 <div className="flex items-start gap-2.5">
                   <Store className="mt-0.5 h-4 w-4 shrink-0 text-fresh-green" aria-hidden="true" />
                   <div>
-                    <p className="font-semibold text-dark-text">{food.restaurantName}</p>
+                    <Link
+                      to={`/restaurants/${food.restaurantId}`}
+                      className="font-semibold text-primary-green hover:underline"
+                    >
+                      {food.restaurantName}
+                    </Link>
                     <p className="text-dark-text/70">{translateArea(food.area, lang)}</p>
                   </div>
                 </div>

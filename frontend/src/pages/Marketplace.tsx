@@ -46,6 +46,9 @@ export default function MarketplacePage() {
   const search = searchParams.get('search') ?? '';
   const onlyFavorites = searchParams.get('fav') === '1';
   const onlySurprise = searchParams.get('surprise') === '1';
+  const maxPriceParam = searchParams.get('maxPrice');
+  const maxPrice = maxPriceParam ? Number.parseInt(maxPriceParam, 10) : null;
+  const validMaxPrice = maxPrice && !Number.isNaN(maxPrice) && maxPrice > 0 ? maxPrice : null;
   const sortParam = searchParams.get('sort');
   const sort: SortOption =
     sortParam === 'lowest_price' || sortParam === 'closing_soon'
@@ -112,6 +115,9 @@ export default function MarketplacePage() {
         (f) => getFoodDetailsExtras(f).isSurpriseBag
       );
     }
+    if (validMaxPrice !== null) {
+      base = base.filter((f) => f.currentPrice <= validMaxPrice);
+    }
 
     if (sort === 'lowest_price') {
       return [...base].sort((a, b) => a.currentPrice - b.currentPrice);
@@ -122,7 +128,7 @@ export default function MarketplacePage() {
       );
     }
     return [...base].sort((a, b) => b.discountPercent - a.discountPercent);
-  }, [foods, isFavorite, mockEnabled, nowMs, onlyFavorites, onlySurprise, sort]);
+  }, [foods, isFavorite, mockEnabled, nowMs, onlyFavorites, onlySurprise, sort, validMaxPrice]);
 
   const totalPages = Math.max(1, Math.ceil(displayedFoods.length / ITEMS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
@@ -256,6 +262,27 @@ export default function MarketplacePage() {
               ? `পছন্দের (${formatDigits(favoriteIds.length, lang)})`
               : `Favorites (${String(favoriteIds.length)})`}
           </button>
+
+          {[100, 150, 200].map((cap) => {
+            const active = validMaxPrice === cap;
+            return (
+              <button
+                key={cap}
+                type="button"
+                onClick={() => {
+                  updateParams({ maxPrice: active ? null : String(cap) });
+                }}
+                aria-pressed={active}
+                className={`min-h-[30px] rounded-full border px-3 text-xs font-semibold transition ${
+                  active
+                    ? 'border-primary-green bg-primary-green text-white shadow-xs'
+                    : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
+                }`}
+              >
+                {isBn ? `৳${formatDigits(cap, lang)}-এর নিচে` : `Under ৳${String(cap)}`}
+              </button>
+            );
+          })}
 
           <button
             type="button"
@@ -400,7 +427,8 @@ export default function MarketplacePage() {
           category !== 'All Categories' ||
           search ||
           onlyFavorites ||
-          onlySurprise) && (
+          onlySurprise ||
+          validMaxPrice !== null) && (
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-xs text-dark-text/75">
             <SlidersHorizontal className="h-3.5 w-3.5 text-primary-green" aria-hidden="true" />
             <span>{isBn ? 'সক্রিয় ফিল্টার:' : 'Active filters:'}</span>
@@ -455,6 +483,7 @@ export default function MarketplacePage() {
                   name: food.name,
                   nameBn: food.nameBn,
                   category: food.category,
+                  restaurantId: food.restaurantId,
                   restaurantName: food.restaurantName,
                   area: food.area,
                   imageUrl: food.imageUrl,

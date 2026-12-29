@@ -15,16 +15,23 @@ export function PartnerStrip({ foods }: PartnerStripProps) {
   const partners = useMemo(() => {
     const map = new Map<
       string,
-      { restaurantName: string; area: string; count: number; maxDiscount: number }
+      {
+        restaurantId: string;
+        restaurantName: string;
+        area: string;
+        count: number;
+        maxDiscount: number;
+      }
     >();
 
     for (const food of foods) {
-      const existing = map.get(food.restaurantName);
+      const existing = map.get(food.restaurantId);
       if (existing) {
         existing.count += 1;
         existing.maxDiscount = Math.max(existing.maxDiscount, food.discountPercent);
       } else {
-        map.set(food.restaurantName, {
+        map.set(food.restaurantId, {
+          restaurantId: food.restaurantId,
           restaurantName: food.restaurantName,
           area: food.area,
           count: 1,
@@ -47,8 +54,8 @@ export function PartnerStrip({ foods }: PartnerStripProps) {
           </h2>
           <p className="text-sm text-dark-text/70">
             {isBn
-              ? 'কোনো রেস্তোরাঁয় ক্লিক করে তাদের সব লাইভ উদ্বৃত্ত খাবার দেখুন।'
-              : 'Tap any partner kitchen to view their active closing-time surplus deals.'}
+              ? 'কোনো রেস্তোরাঁয় ক্লিক করে তাদের স্টোরফ্রন্ট ও সব লাইভ উদ্বৃত্ত খাবার দেখুন।'
+              : 'Tap any partner kitchen to open their storefront and active surplus deals.'}
           </p>
         </div>
       </div>
@@ -56,8 +63,8 @@ export function PartnerStrip({ foods }: PartnerStripProps) {
       <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2">
         {partners.map((partner) => (
           <Link
-            key={partner.restaurantName}
-            to={`/marketplace?search=${encodeURIComponent(partner.restaurantName)}`}
+            key={partner.restaurantId}
+            to={`/restaurants/${partner.restaurantId}`}
             className="flex w-[250px] shrink-0 snap-start items-center gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-xs transition hover:-translate-y-0.5 hover:border-fresh-green hover:shadow-sm"
           >
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-fresh-green/10 text-primary-green">

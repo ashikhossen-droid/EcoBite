@@ -6,6 +6,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { AuthProvider } from './context/AuthContext';
 import { FavoritesProvider } from './context/FavoritesContext';
 import { LanguageProvider } from './context/LanguageContext';
+import { NotificationsProvider } from './context/NotificationsContext';
 import App from './App';
 import './index.css';
 
@@ -27,12 +28,14 @@ createRoot(rootEl).render(
     <ErrorBoundary>
       <LanguageProvider>
         <FavoritesProvider>
-          <BrowserRouter>
-            <AuthProvider>
-              <App />
-              <Toaster position="top-right" containerStyle={{ top: 72 }} />
-            </AuthProvider>
-          </BrowserRouter>
+          <NotificationsProvider>
+            <BrowserRouter>
+              <AuthProvider>
+                <App />
+                <Toaster position="top-right" containerStyle={{ top: 72 }} />
+              </AuthProvider>
+            </BrowserRouter>
+          </NotificationsProvider>
         </FavoritesProvider>
       </LanguageProvider>
     </ErrorBoundary>

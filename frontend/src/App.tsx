@@ -10,6 +10,7 @@ import { LoadingSkeleton } from './components/LoadingSkeleton';
 import HomePage from './pages/Home';
 import MarketplacePage from './pages/Marketplace';
 import FoodDetailsPage from './pages/FoodDetails';
+import RestaurantProfilePage from './pages/RestaurantProfile';
 import AboutPage from './pages/About';
 import LoginPage from './pages/Login';
 import RegisterPage from './pages/Register';
@@ -47,6 +48,7 @@ export default function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/marketplace" element={<MarketplacePage />} />
           <Route path="/foods/:id" element={<FoodDetailsPage />} />
+          <Route path="/restaurants/:id" element={<RestaurantProfilePage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
