@@ -1,0 +1,1235 @@
+import { useCallback, useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Edit3,
+  HeartHandshake,
+  Package,
+  Plus,
+  QrCode,
+  Search,
+  Trash2,
+  UtensilsCrossed,
+} from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useNow } from '../../hooks/useNow';
+import { ApiServiceError } from '../../services/api';
+import { isMockMode } from '../../services/auth';
+import {
+  addRestaurantFood,
+  createRestaurantDonation,
+  deleteRestaurantFood,
+  getRestaurantDonations,
+  getRestaurantFoods,
+  getRestaurantOrders,
+  getRestaurantStats,
+  updateRestaurantFood,
+  verifyPickupCode,
+} from '../../services/restaurant';
+import {
+  Area,
+  AREAS,
+  CATEGORIES,
+  Donation,
+  FoodCategory,
+  FoodItem,
+  Order,
+  RestaurantStats,
+} from '../../types';
+import { formatBDT, formatDhakaDateTime } from '../../utils/format';
+import { calculateDynamicPrice } from '../../utils/pricing';
+import { validateFoodFields } from '../../utils/validation';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { CountdownTimer } from '../../components/CountdownTimer';
+import { DiscountBadge } from '../../components/DiscountBadge';
+import { EmptyState } from '../../components/EmptyState';
+import { ErrorState } from '../../components/ErrorState';
+import { LoadingSkeleton } from '../../components/LoadingSkeleton';
+import { Modal } from '../../components/Modal';
+import { StatusBadge } from '../../components/StatusBadge';
+
+function toLocalInputValue(iso?: string): string {
+  const date = iso ? new Date(iso) : new Date(Date.now() + 2 * 60 * 60 * 1000);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export default function RestaurantDashboard() {
+  const { user } = useAuth();
+  const nowMs = useNow(1000);
+  const mockEnabled = isMockMode();
+  const isVerified = Boolean(user?.verified);
+
+  const [activeTab, setActiveTab] = useState<'listings' | 'orders' | 'donations'>('listings');
+  const [listingSearch, setListingSearch] = useState('');
+  const [orderStatusFilter, setOrderStatusFilter] = useState<'ALL' | Order['status']>('ALL');
+  const [stats, setStats] = useState<RestaurantStats | null>(null);
+  const [foods, setFoods] = useState<FoodItem[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [donations, setDonations] = useState<Donation[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Verify pickup code state
+  const [pickupCodeInput, setPickupCodeInput] = useState('');
+  const [isVerifyingCode, setIsVerifyingCode] = useState(false);
+  const [verifyFeedback, setVerifyFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  // Add/Edit food modal state
+  const [foodModalOpen, setFoodModalOpen] = useState(false);
+  const [editingFood, setEditingFood] = useState<FoodItem | null>(null);
+  const [foodName, setFoodName] = useState('');
+  const [foodCategory, setFoodCategory] = useState<FoodCategory>(CATEGORIES[0]);
+  const [foodDescription, setFoodDescription] = useState('');
+  const [originalPriceStr, setOriginalPriceStr] = useState('300');
+  const [minPriceStr, setMinPriceStr] = useState('140');
+  const [foodQtyStr, setFoodQtyStr] = useState('5');
+  const [closingTimeInput, setClosingTimeInput] = useState(() => toLocalInputValue());
+  const [foodArea, setFoodArea] = useState<Area>(user?.area ?? AREAS[0]);
+  const [imageUrl, setImageUrl] = useState('');
+  const [foodErrors, setFoodErrors] = useState<Record<string, string>>({});
+  const [isSavingFood, setIsSavingFood] = useState(false);
+
+  // Delete confirmation state
+  const [deleteTarget, setDeleteTarget] = useState<FoodItem | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  // Create donation modal state
+  const [donationModalOpen, setDonationModalOpen] = useState(false);
+  const [donationFoodId, setDonationFoodId] = useState('');
+  const [donationQtyStr, setDonationQtyStr] = useState('1');
+  const [safeUntilInput, setSafeUntilInput] = useState(() =>
+    toLocalInputValue(new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString())
+  );
+  const [donationError, setDonationError] = useState<string | null>(null);
+  const [isCreatingDonation, setIsCreatingDonation] = useState(false);
+
+  const loadAll = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const [s, f, o, d] = await Promise.all([
+        getRestaurantStats(),
+        getRestaurantFoods(),
+        getRestaurantOrders(),
+        getRestaurantDonations(),
+      ]);
+      setStats(s);
+      setFoods(f);
+      setOrders(o);
+      setDonations(d);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load restaurant dashboard.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const openAddModal = () => {
+    setEditingFood(null);
+    setFoodName('');
+    setFoodCategory(CATEGORIES[0]);
+    setFoodDescription('');
+    setOriginalPriceStr('300');
+    setMinPriceStr('140');
+    setFoodQtyStr('5');
+    setClosingTimeInput(toLocalInputValue());
+    setFoodArea(user?.area ?? AREAS[0]);
+    setImageUrl('');
+    setFoodErrors({});
+    setFoodModalOpen(true);
+  };
+
+  const openEditModal = (food: FoodItem) => {
+    setEditingFood(food);
+    setFoodName(food.name);
+    setFoodCategory(food.category);
+    setFoodDescription(food.description);
+    setOriginalPriceStr(String(food.originalPrice));
+    setMinPriceStr(String(food.minPrice));
+    setFoodQtyStr(String(food.quantity));
+    setClosingTimeInput(toLocalInputValue(food.closingTime));
+    setFoodArea(food.area);
+    setImageUrl(food.imageUrl);
+    setFoodErrors({});
+    setFoodModalOpen(true);
+  };
+
+  const handleSaveFood = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSavingFood) return;
+
+    const originalPrice = Number(originalPriceStr);
+    const minPrice = Number(minPriceStr);
+    const quantity = Number.parseInt(foodQtyStr, 10);
+    const closingIso = closingTimeInput ? new Date(closingTimeInput).toISOString() : '';
+
+    const errs = validateFoodFields({
+      name: foodName,
+      originalPrice,
+      minPrice,
+      quantity,
+      closingTime: closingIso,
+    });
+    setFoodErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    setIsSavingFood(true);
+    try {
+      const payload = {
+        name: foodName.trim(),
+        category: foodCategory,
+        description: foodDescription.trim(),
+        originalPrice,
+        minPrice,
+        quantity,
+        closingTime: closingIso,
+        area: foodArea,
+        imageUrl: imageUrl.trim(),
+      };
+      if (editingFood) {
+        await updateRestaurantFood(editingFood.id, payload);
+        toast.success('Listing updated.');
+      } else {
+        await addRestaurantFood(payload);
+        toast.success('Listing published!');
+      }
+      setFoodModalOpen(false);
+      await loadAll();
+    } catch (err) {
+      toast.error(err instanceof ApiServiceError ? err.message : 'Unable to save listing.');
+    } finally {
+      setIsSavingFood(false);
+    }
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await deleteRestaurantFood(deleteTarget.id);
+      toast.success('Listing deleted.');
+      setDeleteTarget(null);
+      await loadAll();
+    } catch (err) {
+      toast.error(err instanceof ApiServiceError ? err.message : 'Cannot delete listing.');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleVerifyPickup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = pickupCodeInput.trim();
+    if (!/^\d{6}$/.test(clean)) {
+      setVerifyFeedback({ type: 'error', message: 'Enter a valid 6-digit pickup code.' });
+      return;
+    }
+
+    setIsVerifyingCode(true);
+    setVerifyFeedback(null);
+    try {
+      const completed = await verifyPickupCode(clean);
+      setPickupCodeInput('');
+      setVerifyFeedback({
+        type: 'success',
+        message: `Completed order for ${completed.customerName} (${String(completed.quantity)} × ${completed.foodName}, ${formatBDT(completed.totalPrice)}).`,
+      });
+      toast.success('Pickup verified & order completed!');
+      await loadAll();
+    } catch (err) {
+      const msg = err instanceof ApiServiceError ? err.message : 'Pickup code verification failed.';
+      setVerifyFeedback({ type: 'error', message: msg });
+      toast.error(msg);
+    } finally {
+      setIsVerifyingCode(false);
+    }
+  };
+
+  const openDonationModal = (food?: FoodItem) => {
+    const availableFoods = foods.filter((f) => f.quantity > 0);
+    const chosen = food ?? (availableFoods.length > 0 ? availableFoods[0] : undefined);
+    setDonationFoodId(chosen?.id ?? '');
+    setDonationQtyStr('1');
+    setSafeUntilInput(toLocalInputValue(new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString()));
+    setDonationError(null);
+    setDonationModalOpen(true);
+  };
+
+  const handleCreateDonation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isCreatingDonation) return;
+
+    const selectedFood = foods.find((f) => f.id === donationFoodId);
+    const qty = Number.parseInt(donationQtyStr, 10);
+    const safeIso = safeUntilInput ? new Date(safeUntilInput).toISOString() : '';
+
+    if (!selectedFood) {
+      setDonationError('Select a food listing with remaining stock.');
+      return;
+    }
+    if (!Number.isInteger(qty) || qty < 1 || qty > selectedFood.quantity) {
+      setDonationError(`Quantity must be between 1 and ${String(selectedFood.quantity)}.`);
+      return;
+    }
+    const safeMs = new Date(safeIso).getTime();
+    if (Number.isNaN(safeMs) || safeMs <= Date.now()) {
+      setDonationError('Safe until time must be in the future.');
+      return;
+    }
+
+    setIsCreatingDonation(true);
+    setDonationError(null);
+    try {
+      await createRestaurantDonation({
+        foodId: selectedFood.id,
+        quantity: qty,
+        safeUntil: safeIso,
+      });
+      toast.success('Donation offer created for local NGOs!');
+      setDonationModalOpen(false);
+      setActiveTab('donations');
+      await loadAll();
+    } catch (err) {
+      const msg = err instanceof ApiServiceError ? err.message : 'Unable to create donation.';
+      setDonationError(msg);
+      toast.error(msg);
+    } finally {
+      setIsCreatingDonation(false);
+    }
+  };
+
+  const previewPricing = calculateDynamicPrice(
+    Number(originalPriceStr) || 0,
+    Number(minPriceStr) || 0,
+    closingTimeInput ? new Date(closingTimeInput).toISOString() : new Date().toISOString(),
+    nowMs
+  );
+
+  const donatableFoods = foods.filter((f) => f.quantity > 0);
+  const filteredFoods = listingSearch.trim()
+    ? foods.filter(
+        (f) =>
+          f.name.toLowerCase().includes(listingSearch.trim().toLowerCase()) ||
+          f.category.toLowerCase().includes(listingSearch.trim().toLowerCase())
+      )
+    : foods;
+  const filteredOrders =
+    orderStatusFilter === 'ALL'
+      ? orders
+      : orders.filter((o) => o.status === orderStatusFilter);
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
+      {/* Pending Verification Banner */}
+      {!isVerified && (
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-2xl border border-discount-gold bg-discount-gold/25 px-5 py-4 text-dark-text"
+        >
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-dark-text" aria-hidden="true" />
+          <div>
+            <p className="text-sm font-bold">Pending Admin Verification</p>
+            <p className="text-sm text-dark-text/85">
+              Your restaurant account is awaiting approval. Publishing new food listings and creating
+              NGO donations are disabled until an EcoBite admin verifies your account.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold text-dark-text">Restaurant Dashboard</h1>
+            <StatusBadge status={isVerified ? 'VERIFIED' : 'UNVERIFIED'} />
+          </div>
+          <p className="text-sm text-dark-text/75">
+            {user?.name} • {user?.area}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={!isVerified || donatableFoods.length === 0}
+            onClick={() => {
+              openDonationModal();
+            }}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-dark-text transition hover:bg-soft-bg disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <HeartHandshake className="h-4 w-4 text-fresh-green" aria-hidden="true" />
+            <span>Create Donation</span>
+          </button>
+          <button
+            type="button"
+            disabled={!isVerified}
+            onClick={openAddModal}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-primary-green px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-green/90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Add Listing</span>
+          </button>
+        </div>
+      </div>
+
+      {/* KPIs */}
+      {isLoading ? (
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {[1, 2, 3, 4].map((n) => (
+            <LoadingSkeleton key={n} variant="card" />
+          ))}
+        </div>
+      ) : error ? (
+        <ErrorState
+          message={error}
+          onRetry={() => {
+            void loadAll();
+          }}
+        />
+      ) : (
+        <>
+          <section aria-label="Restaurant KPIs" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+              <p className="text-xs font-semibold text-dark-text/65">Total Orders</p>
+              <p className="mt-1 text-2xl font-bold text-dark-text">{stats?.totalOrders ?? 0}</p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+              <p className="text-xs font-semibold text-dark-text/65">Active Listings</p>
+              <p className="mt-1 text-2xl font-bold text-fresh-green">
+                {stats?.activeListings ?? 0}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+              <p className="text-xs font-semibold text-dark-text/65">Completed Revenue</p>
+              <p className="mt-1 text-2xl font-bold text-primary-green">
+                {formatBDT(stats?.revenue ?? 0)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+              <p className="text-xs font-semibold text-dark-text/65">Meals Saved</p>
+              <p className="mt-1 text-2xl font-bold text-dark-text">{stats?.mealsSaved ?? 0}</p>
+            </div>
+          </section>
+
+          {/* Verify Pickup Code Card */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="space-y-1">
+                <h2 className="flex items-center gap-2 text-lg font-bold text-dark-text">
+                  <QrCode className="h-5 w-5 text-fresh-green" aria-hidden="true" />
+                  Verify Customer Pickup Code
+                </h2>
+                <p className="text-sm text-dark-text/70">
+                  Enter the customer&apos;s 6-digit code at counter handoff to collect cash and
+                  complete the order.
+                </p>
+              </div>
+              <form
+                onSubmit={(e) => {
+                  void handleVerifyPickup(e);
+                }}
+                className="flex flex-col gap-2 sm:flex-row"
+              >
+                <label htmlFor="pickup-verify-input" className="sr-only">
+                  6-digit pickup code
+                </label>
+                <input
+                  id="pickup-verify-input"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={pickupCodeInput}
+                  onChange={(e) => {
+                    setPickupCodeInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+                  }}
+                  placeholder="6-digit code"
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-soft-bg px-4 text-center font-mono text-lg font-bold tracking-[0.2em] text-dark-text sm:w-48"
+                />
+                <button
+                  type="submit"
+                  disabled={isVerifyingCode}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary-green px-5 py-2 text-sm font-semibold text-white transition hover:bg-primary-green/90 disabled:opacity-50"
+                >
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  <span>{isVerifyingCode ? 'Verifying...' : 'Verify Pickup Code'}</span>
+                </button>
+              </form>
+            </div>
+            {verifyFeedback && (
+              <div
+                role="alert"
+                className={`mt-4 rounded-xl border px-4 py-3 text-sm font-semibold ${
+                  verifyFeedback.type === 'success'
+                    ? 'border-fresh-green/40 bg-fresh-green/10 text-primary-green'
+                    : 'border-red-200 bg-red-50 text-red-700'
+                }`}
+              >
+                {verifyFeedback.message}
+              </div>
+            )}
+          </section>
+
+          {/* Tabs */}
+          <div
+            role="tablist"
+            aria-label="Restaurant sections"
+            className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1 shadow-xs"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'listings'}
+              onClick={() => {
+                setActiveTab('listings');
+              }}
+              className={`min-h-[40px] rounded-lg px-4 text-sm font-semibold transition ${
+                activeTab === 'listings'
+                  ? 'bg-primary-green text-white'
+                  : 'text-dark-text/75 hover:bg-soft-bg'
+              }`}
+            >
+              Listings ({foods.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'orders'}
+              onClick={() => {
+                setActiveTab('orders');
+              }}
+              className={`min-h-[40px] rounded-lg px-4 text-sm font-semibold transition ${
+                activeTab === 'orders'
+                  ? 'bg-primary-green text-white'
+                  : 'text-dark-text/75 hover:bg-soft-bg'
+              }`}
+            >
+              Received Orders ({orders.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'donations'}
+              onClick={() => {
+                setActiveTab('donations');
+              }}
+              className={`min-h-[40px] rounded-lg px-4 text-sm font-semibold transition ${
+                activeTab === 'donations'
+                  ? 'bg-primary-green text-white'
+                  : 'text-dark-text/75 hover:bg-soft-bg'
+              }`}
+            >
+              Donations ({donations.length})
+            </button>
+          </div>
+
+          {/* Listings Tab */}
+          {activeTab === 'listings' && (
+            <div className="space-y-4">
+              {foods.length > 0 && (
+                <div className="relative max-w-sm">
+                  <label htmlFor="rest-listing-search" className="sr-only">
+                    Search your listings
+                  </label>
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-dark-text/50"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="rest-listing-search"
+                    type="search"
+                    value={listingSearch}
+                    onChange={(e) => {
+                      setListingSearch(e.target.value);
+                    }}
+                    placeholder="Filter your listings..."
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-3 pl-9 text-sm text-dark-text"
+                  />
+                </div>
+              )}
+
+              {filteredFoods.length === 0 ? (
+              <EmptyState
+                title={foods.length === 0 ? 'No listings yet' : 'No matching listings'}
+                description={
+                  foods.length === 0
+                    ? 'Publish your first surplus meal to start recovering closing-time inventory.'
+                    : 'Try clearing your search filter.'
+                }
+                actionLabel={foods.length === 0 && isVerified ? 'Add Listing' : undefined}
+                onAction={foods.length === 0 && isVerified ? openAddModal : undefined}
+              />
+            ) : (
+              <>
+                {/* Mobile Cards */}
+                <div className="space-y-3 md:hidden">
+                  {filteredFoods.map((food) => {
+                    const priced = mockEnabled
+                      ? calculateDynamicPrice(
+                          food.originalPrice,
+                          food.minPrice,
+                          food.closingTime,
+                          nowMs
+                        )
+                      : {
+                          currentPrice: food.currentPrice,
+                          actualDiscountPercent: food.discountPercent,
+                        };
+                    return (
+                      <article
+                        key={food.id}
+                        className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <h3 className="text-base font-bold text-dark-text">{food.name}</h3>
+                            <p className="text-xs text-dark-text/70">
+                              {food.category} • {food.area}
+                            </p>
+                          </div>
+                          <DiscountBadge discountPercent={priced.actualDiscountPercent} />
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 rounded-lg bg-soft-bg p-2.5 text-xs">
+                          <div>
+                            <span className="block text-dark-text/60">Original</span>
+                            <strong>{formatBDT(food.originalPrice)}</strong>
+                          </div>
+                          <div>
+                            <span className="block text-dark-text/60">Current</span>
+                            <strong className="text-primary-green">
+                              {formatBDT(priced.currentPrice)}
+                            </strong>
+                          </div>
+                          <div>
+                            <span className="block text-dark-text/60">Minimum</span>
+                            <strong>{formatBDT(food.minPrice)}</strong>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <span className="inline-flex items-center gap-1 font-semibold">
+                            <Package className="h-3.5 w-3.5 text-primary-green" aria-hidden="true" />
+                            Stock: {food.quantity}
+                          </span>
+                          <CountdownTimer closingTime={food.closingTime} nowMs={nowMs} />
+                        </div>
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              openEditModal(food);
+                            }}
+                            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-dark-text"
+                          >
+                            <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!isVerified || food.quantity <= 0}
+                            onClick={() => {
+                              openDonationModal(food);
+                            }}
+                            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-fresh-green/40 bg-fresh-green/10 px-3 text-xs font-semibold text-primary-green disabled:opacity-40"
+                          >
+                            <HeartHandshake className="h-3.5 w-3.5" aria-hidden="true" />
+                            Donate
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeleteTarget(food);
+                            }}
+                            className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-semibold text-red-700"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Delete
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs md:block">
+                  <table className="w-full border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-soft-bg text-xs font-semibold uppercase tracking-wide text-dark-text/70">
+                        <th className="p-3.5">Meal</th>
+                        <th className="p-3.5">Original</th>
+                        <th className="p-3.5">Current</th>
+                        <th className="p-3.5">Minimum</th>
+                        <th className="p-3.5">Stock</th>
+                        <th className="p-3.5">Closing</th>
+                        <th className="p-3.5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredFoods.map((food) => {
+                        const priced = mockEnabled
+                          ? calculateDynamicPrice(
+                              food.originalPrice,
+                              food.minPrice,
+                              food.closingTime,
+                              nowMs
+                            )
+                          : {
+                              currentPrice: food.currentPrice,
+                              actualDiscountPercent: food.discountPercent,
+                            };
+                        return (
+                          <tr key={food.id} className="hover:bg-soft-bg/60">
+                            <td className="p-3.5">
+                              <p className="font-semibold text-dark-text">{food.name}</p>
+                              <p className="text-xs text-dark-text/65">
+                                {food.category} • {food.area}
+                              </p>
+                            </td>
+                            <td className="p-3.5">{formatBDT(food.originalPrice)}</td>
+                            <td className="p-3.5">
+                              <div className="flex items-center gap-2">
+                                <span className="font-bold text-primary-green">
+                                  {formatBDT(priced.currentPrice)}
+                                </span>
+                                <DiscountBadge discountPercent={priced.actualDiscountPercent} />
+                              </div>
+                            </td>
+                            <td className="p-3.5 text-dark-text/75">{formatBDT(food.minPrice)}</td>
+                            <td className="p-3.5 font-semibold">{food.quantity}</td>
+                            <td className="p-3.5">
+                              <div className="space-y-1">
+                                <CountdownTimer closingTime={food.closingTime} nowMs={nowMs} />
+                                <p className="text-[11px] text-dark-text/60">
+                                  {formatDhakaDateTime(food.closingTime)}
+                                </p>
+                              </div>
+                            </td>
+                            <td className="p-3.5">
+                              <div className="flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    openEditModal(food);
+                                  }}
+                                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-dark-text hover:bg-soft-bg"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={!isVerified || food.quantity <= 0}
+                                  onClick={() => {
+                                    openDonationModal(food);
+                                  }}
+                                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-fresh-green/40 bg-fresh-green/10 px-2.5 text-xs font-semibold text-primary-green disabled:opacity-40"
+                                >
+                                  <HeartHandshake className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Donate
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Delete ${food.name}`}
+                                  onClick={() => {
+                                    setDeleteTarget(food);
+                                  }}
+                                  className="inline-flex min-h-[36px] items-center rounded-lg border border-red-200 bg-red-50 px-2.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+            </div>
+          )}
+
+          {/* Received Orders Tab (never exposes pickup codes) */}
+          {activeTab === 'orders' && (
+            <div className="space-y-4">
+              {orders.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {(['ALL', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'EXPIRED'] as const).map(
+                    (st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() => {
+                          setOrderStatusFilter(st);
+                        }}
+                        className={`min-h-[34px] rounded-full border px-3 text-xs font-semibold transition ${
+                          orderStatusFilter === st
+                            ? 'border-primary-green bg-primary-green text-white'
+                            : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
+                        }`}
+                      >
+                        {st === 'ALL' ? `All (${String(orders.length)})` : st}
+                      </button>
+                    )
+                  )}
+                </div>
+              )}
+
+              {filteredOrders.length === 0 ? (
+              <EmptyState
+                title={orders.length === 0 ? 'No orders received yet' : 'No matching orders'}
+                description="When customers reserve your surplus meals, their orders appear here."
+              />
+            ) : (
+              <div className="space-y-3">
+                {filteredOrders.map((order) => (
+                  <article
+                    key={order.id}
+                    className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusBadge status={order.status} />
+                        <span className="text-xs text-dark-text/60">
+                          {formatDhakaDateTime(order.createdAt)}
+                        </span>
+                      </div>
+                      <h3 className="text-base font-bold text-dark-text">
+                        {order.foodName} ({order.quantity} × {formatBDT(order.unitPriceSnapshot)})
+                      </h3>
+                      <p className="text-sm text-dark-text/75">
+                        Customer: <strong>{order.customerName}</strong> • Total:{' '}
+                        <strong className="text-primary-green">{formatBDT(order.totalPrice)}</strong>
+                      </p>
+                    </div>
+                    <div className="text-xs font-medium text-dark-text/65">
+                      {order.status === 'CONFIRMED'
+                        ? 'Awaiting counter pickup verification'
+                        : order.completedAt
+                          ? `Completed ${formatDhakaDateTime(order.completedAt)}`
+                          : `Closing ${formatDhakaDateTime(order.closingTime)}`}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+            </div>
+          )}
+
+          {/* Donations Tab */}
+          {activeTab === 'donations' &&
+            (donations.length === 0 ? (
+              <EmptyState
+                title="No donations created yet"
+                description="Donate unsold food portions to verified NGOs in your neighborhood."
+                actionLabel={isVerified && donatableFoods.length > 0 ? 'Create Donation' : undefined}
+                onAction={
+                  isVerified && donatableFoods.length > 0
+                    ? () => {
+                        openDonationModal();
+                      }
+                    : undefined
+                }
+              />
+            ) : (
+              <div className="space-y-3">
+                {donations.map((don) => (
+                  <article
+                    key={don.id}
+                    className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusBadge status={don.status} />
+                        {don.status === 'PENDING' && (
+                          <CountdownTimer
+                            closingTime={don.safeUntil}
+                            nowMs={nowMs}
+                            prefix="Safe until"
+                          />
+                        )}
+                      </div>
+                      <h3 className="text-base font-bold text-dark-text">
+                        {don.foodName} — {don.quantity} portions
+                      </h3>
+                      <p className="text-sm text-dark-text/75">
+                        NGO: {don.acceptedByNgoName ?? 'Open to verified NGOs in ' + don.area}
+                      </p>
+                      <p className="text-xs text-dark-text/60">
+                        Safe until: {formatDhakaDateTime(don.safeUntil)}
+                      </p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ))}
+        </>
+      )}
+
+      {/* Add / Edit Food Modal */}
+      <Modal
+        isOpen={foodModalOpen}
+        onClose={() => {
+          setFoodModalOpen(false);
+        }}
+        title={editingFood ? 'Edit Surplus Listing' : 'Add Surplus Listing'}
+        maxWidthClass="max-w-xl"
+      >
+        <form
+          onSubmit={(e) => {
+            void handleSaveFood(e);
+          }}
+          className="space-y-4"
+          noValidate
+        >
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="rf-name" className="mb-1 block text-xs font-semibold text-dark-text">
+                Food Name
+              </label>
+              <input
+                id="rf-name"
+                type="text"
+                value={foodName}
+                onChange={(e) => {
+                  setFoodName(e.target.value);
+                }}
+                placeholder="e.g. Chicken Roast & Polao"
+                className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
+              />
+              {foodErrors.name && (
+                <p className="mt-1 text-xs font-medium text-red-700">{foodErrors.name}</p>
+              )}
+            </div>
+            <div>
+              <label htmlFor="rf-cat" className="mb-1 block text-xs font-semibold text-dark-text">
+                Category
+              </label>
+              <select
+                id="rf-cat"
+                value={foodCategory}
+                onChange={(e) => {
+                  setFoodCategory(e.target.value as FoodCategory);
+                }}
+                className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+              >
+                {CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="rf-desc" className="mb-1 block text-xs font-semibold text-dark-text">
+              Description (Optional)
+            </label>
+            <textarea
+              id="rf-desc"
+              rows={2}
+              value={foodDescription}
+              onChange={(e) => {
+                setFoodDescription(e.target.value);
+              }}
+              className="w-full rounded-lg border border-slate-200 p-3 text-sm"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label htmlFor="rf-orig" className="mb-1 block text-xs font-semibold text-dark-text">
+                Original Price (৳)
+              </label>
+              <input
+                id="rf-orig"
+                type="number"
+                min={1}
+                value={originalPriceStr}
+                onChange={(e) => {
+                  setOriginalPriceStr(e.target.value);
+                }}
+                className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
+              />
+              {foodErrors.originalPrice && (
+                <p className="mt-1 text-xs font-medium text-red-700">{foodErrors.originalPrice}</p>
+              )}
+            </div>
+            <div>
+              <label htmlFor="rf-min" className="mb-1 block text-xs font-semibold text-dark-text">
+                Minimum Price (৳)
+              </label>
+              <input
+                id="rf-min"
+                type="number"
+                min={1}
+                value={minPriceStr}
+                onChange={(e) => {
+                  setMinPriceStr(e.target.value);
+                }}
+                className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
+              />
+              {foodErrors.minPrice && (
+                <p className="mt-1 text-xs font-medium text-red-700">{foodErrors.minPrice}</p>
+              )}
+            </div>
+            <div>
+              <label htmlFor="rf-qty" className="mb-1 block text-xs font-semibold text-dark-text">
+                Quantity
+              </label>
+              <input
+                id="rf-qty"
+                type="number"
+                min={1}
+                value={foodQtyStr}
+                onChange={(e) => {
+                  setFoodQtyStr(e.target.value);
+                }}
+                className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
+              />
+              {foodErrors.quantity && (
+                <p className="mt-1 text-xs font-medium text-red-700">{foodErrors.quantity}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="rf-area" className="mb-1 block text-xs font-semibold text-dark-text">
+                Area
+              </label>
+              <select
+                id="rf-area"
+                value={foodArea}
+                onChange={(e) => {
+                  setFoodArea(e.target.value as Area);
+                }}
+                className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+              >
+                {AREAS.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="rf-img" className="mb-1 block text-xs font-semibold text-dark-text">
+                Image URL (Optional)
+              </label>
+              <input
+                id="rf-img"
+                type="url"
+                value={imageUrl}
+                onChange={(e) => {
+                  setImageUrl(e.target.value);
+                }}
+                placeholder="https://..."
+                className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
+              />
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="rf-close" className="text-xs font-semibold text-dark-text">
+                Closing Time
+              </label>
+              {mockEnabled && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setClosingTimeInput(
+                      toLocalInputValue(new Date(Date.now() + 5 * 60 * 1000).toISOString())
+                    );
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-discount-gold/30 px-2.5 py-0.5 text-[11px] font-bold text-dark-text hover:bg-discount-gold/50"
+                >
+                  <Clock className="h-3 w-3" aria-hidden="true" />
+                  Demo Mode: +5 min closing
+                </button>
+              )}
+            </div>
+            <input
+              id="rf-close"
+              type="datetime-local"
+              value={closingTimeInput}
+              onChange={(e) => {
+                setClosingTimeInput(e.target.value);
+              }}
+              className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
+            />
+            {foodErrors.closingTime && (
+              <p className="mt-1 text-xs font-medium text-red-700">{foodErrors.closingTime}</p>
+            )}
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl bg-soft-bg px-4 py-3 text-sm">
+            <span className="flex items-center gap-2 font-medium text-dark-text/80">
+              <UtensilsCrossed className="h-4 w-4 text-primary-green" aria-hidden="true" />
+              Live Dynamic Price Preview:
+            </span>
+            <span className="font-bold text-primary-green">
+              {formatBDT(previewPricing.currentPrice)} ({previewPricing.actualDiscountPercent}% OFF)
+            </span>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                setFoodModalOpen(false);
+              }}
+              className="min-h-[42px] rounded-lg border border-slate-200 px-4 text-sm font-semibold text-dark-text"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSavingFood}
+              className="min-h-[42px] rounded-lg bg-primary-green px-5 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              {isSavingFood ? 'Saving...' : editingFood ? 'Save Changes' : 'Publish Listing'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Delete Listing Confirm */}
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => {
+          setDeleteTarget(null);
+        }}
+        onConfirm={() => {
+          void handleDeleteConfirm();
+        }}
+        isSubmitting={isDeleting}
+        tone="danger"
+        title="Delete Listing?"
+        description={
+          deleteTarget ? (
+            <p>
+              Delete <strong>{deleteTarget.name}</strong>? Listings with active confirmed orders
+              cannot be deleted.
+            </p>
+          ) : null
+        }
+        confirmLabel="Delete Listing"
+      />
+
+      {/* Create Donation Modal */}
+      <Modal
+        isOpen={donationModalOpen}
+        onClose={() => {
+          setDonationModalOpen(false);
+        }}
+        title="Create NGO Donation Offer"
+        maxWidthClass="max-w-md"
+      >
+        <form
+          onSubmit={(e) => {
+            void handleCreateDonation(e);
+          }}
+          className="space-y-4"
+        >
+          {donationError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"
+            >
+              {donationError}
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="don-food" className="mb-1 block text-xs font-semibold text-dark-text">
+              Food Listing
+            </label>
+            <select
+              id="don-food"
+              value={donationFoodId}
+              onChange={(e) => {
+                setDonationFoodId(e.target.value);
+              }}
+              className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+            >
+              {donatableFoods.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name} ({f.quantity} in stock)
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="don-qty" className="mb-1 block text-xs font-semibold text-dark-text">
+              Quantity to Donate
+            </label>
+            <input
+              id="don-qty"
+              type="number"
+              min={1}
+              value={donationQtyStr}
+              onChange={(e) => {
+                setDonationQtyStr(e.target.value);
+              }}
+              className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="don-safe" className="mb-1 block text-xs font-semibold text-dark-text">
+              Safe Until
+            </label>
+            <input
+              id="don-safe"
+              type="datetime-local"
+              value={safeUntilInput}
+              onChange={(e) => {
+                setSafeUntilInput(e.target.value);
+              }}
+              className="h-11 w-full rounded-lg border border-slate-200 px-3 text-sm"
+            />
+          </div>
+
+          <p className="text-xs text-dark-text/70">
+            Donated portions are immediately deducted from your marketplace stock and offered to
+            verified NGOs in {user?.area}.
+          </p>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                setDonationModalOpen(false);
+              }}
+              className="min-h-[42px] rounded-lg border border-slate-200 px-4 text-sm font-semibold text-dark-text"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isCreatingDonation}
+              className="min-h-[42px] rounded-lg bg-primary-green px-5 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              {isCreatingDonation ? 'Creating...' : 'Create Donation'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
