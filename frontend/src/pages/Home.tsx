@@ -16,9 +16,13 @@ import {
   Utensils,
 } from 'lucide-react';
 import { FoodCard } from '../components/FoodCard';
+import { FoodRailCarousel } from '../components/FoodRailCarousel';
+import { HeroCarousel } from '../components/HeroCarousel';
+import { ImpactStoriesCarousel } from '../components/ImpactStoriesCarousel';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorState } from '../components/ErrorState';
+import { PartnerStrip } from '../components/PartnerStrip';
 import { useLanguage } from '../context/LanguageContext';
 import { useAsync } from '../hooks/useAsync';
 import { useNow } from '../hooks/useNow';
@@ -49,6 +53,10 @@ export default function HomePage() {
 
   const allDeals = dealsState.data ?? [];
   const bestDeals = allDeals.slice(0, 6);
+  const endingSoonDeals = [...allDeals]
+    .filter((item) => item.quantity > 0 && new Date(item.closingTime).getTime() > nowMs)
+    .sort((a, b) => new Date(a.closingTime).getTime() - new Date(b.closingTime).getTime())
+    .slice(0, 8);
   const categoryCounts = allDeals.reduce<Record<string, number>>((acc, item) => {
     acc[item.category] = (acc[item.category] ?? 0) + 1;
     return acc;
@@ -56,59 +64,70 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-12 px-4 py-8">
-      {/* Hero */}
-      <section className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-10">
-        <div className="max-w-3xl space-y-4">
-          <span className="inline-flex items-center gap-2 rounded-full bg-fresh-green/10 px-3 py-1 text-xs font-semibold text-primary-green">
-            <Leaf className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
-            {isBn ? 'ঢাকা উদ্বৃত্ত খাবার মার্কেটপ্লেস' : 'Dhaka Surplus Food Marketplace'}
-          </span>
-          <h1 className="text-3xl font-bold tracking-tight text-dark-text sm:text-5xl">
-            {isBn
-              ? 'খাবার বাঁচান। টাকা বাঁচান। পৃথিবী বাঁচান।'
-              : 'Save Food. Save Money. Save the Planet.'}
-          </h1>
-          <p className="text-base leading-relaxed text-dark-text/75 sm:text-lg">
-            {isBn
-              ? 'দোকান বন্ধের আগে বিশ্বস্ত রেস্তোরাঁ থেকে ৬০% পর্যন্ত ছাড়ে তাজা খাবার রিজার্ভ করুন ও দোকানে গিয়ে নগদ পরিশোধে সংগ্রহ করুন; বাকি খাবার যাচাইকৃত এনজিওতে দান করা হয়।'
-              : 'Rescue fresh closing-time meals from trusted neighborhood restaurants at up to 60% off with Cash on Pickup, while helping direct unsold food to verified local NGOs.'}
-          </p>
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Link
-              to="/marketplace"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary-green px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-green/90"
-            >
-              <span>{isBn ? 'মার্কেটপ্লেস দেখুন' : 'Browse Marketplace'}</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-            <Link
-              to="/register?role=RESTAURANT"
-              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-dark-text transition hover:bg-soft-bg"
-            >
-              <Store className="h-4 w-4 text-primary-green" aria-hidden="true" />
-              <span>{isBn ? 'রেস্তোরাঁ হিসেবে যুক্ত হোন' : 'Join as a Restaurant'}</span>
-            </Link>
+      {/* Hero + Auto Carousel */}
+      <section className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8 lg:p-10">
+        <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-7">
+            <span className="inline-flex items-center gap-2 rounded-full bg-fresh-green/10 px-3 py-1 text-xs font-semibold text-primary-green">
+              <Leaf className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
+              {isBn ? 'ঢাকা উদ্বৃত্ত খাবার মার্কেটপ্লেস' : 'Dhaka Surplus Food Marketplace'}
+            </span>
+            <h1 className="text-3xl font-bold tracking-tight text-dark-text sm:text-5xl">
+              {isBn
+                ? 'খাবার বাঁচান। টাকা বাঁচান। পৃথিবী বাঁচান।'
+                : 'Save Food. Save Money. Save the Planet.'}
+            </h1>
+            <p className="text-base leading-relaxed text-dark-text/75 sm:text-lg">
+              {isBn
+                ? 'দোকান বন্ধের আগে বিশ্বস্ত রেস্তোরাঁ থেকে ৬০% পর্যন্ত ছাড়ে তাজা খাবার রিজার্ভ করুন ও দোকানে গিয়ে নগদ পরিশোধে সংগ্রহ করুন; বাকি খাবার যাচাইকৃত এনজিওতে দান করা হয়।'
+                : 'Rescue fresh closing-time meals from trusted neighborhood restaurants at up to 60% off with Cash on Pickup, while helping direct unsold food to verified local NGOs.'}
+            </p>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Link
+                to="/marketplace"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary-green px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-green/90"
+              >
+                <span>{isBn ? 'মার্কেটপ্লেস দেখুন' : 'Browse Marketplace'}</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <Link
+                to="/register?role=RESTAURANT"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-dark-text transition hover:bg-soft-bg"
+              >
+                <Store className="h-4 w-4 text-primary-green" aria-hidden="true" />
+                <span>{isBn ? 'রেস্তোরাঁ হিসেবে যুক্ত হোন' : 'Join as a Restaurant'}</span>
+              </Link>
+            </div>
+
+            <div className="border-t border-slate-100 pt-4">
+              <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-dark-text/70">
+                <MapPin className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
+                {isBn ? 'এলাকা অনুযায়ী দ্রুত খুঁজুন:' : 'Quick jump by Dhaka neighborhood:'}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {AREAS.map((areaName) => (
+                  <Link
+                    key={areaName}
+                    to={`/marketplace?area=${encodeURIComponent(areaName)}`}
+                    className="inline-flex min-h-[34px] items-center rounded-full border border-slate-200 bg-soft-bg px-3.5 py-1 text-xs font-semibold text-dark-text transition hover:border-fresh-green hover:bg-fresh-green/10 hover:text-primary-green"
+                  >
+                    {translateArea(areaName, lang)}
+                  </Link>
+                ))}
+              </div>
+            </div>
           </div>
 
-          <div className="border-t border-slate-100 pt-4">
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-dark-text/70">
-              <MapPin className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
-              {isBn ? 'এলাকা অনুযায়ী দ্রুত খুঁজুন:' : 'Quick jump by Dhaka neighborhood:'}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {AREAS.map((areaName) => (
-                <Link
-                  key={areaName}
-                  to={`/marketplace?area=${encodeURIComponent(areaName)}`}
-                  className="inline-flex min-h-[34px] items-center rounded-full border border-slate-200 bg-soft-bg px-3.5 py-1 text-xs font-semibold text-dark-text transition hover:border-fresh-green hover:bg-fresh-green/10 hover:text-primary-green"
-                >
-                  {translateArea(areaName, lang)}
-                </Link>
-              ))}
-            </div>
+          <div className="lg:col-span-5">
+            <HeroCarousel />
           </div>
         </div>
       </section>
+
+      {/* Ending Soon Horizontal Rail Carousel */}
+      {!dealsState.isLoading && !dealsState.error && endingSoonDeals.length > 0 && (
+        <FoodRailCarousel foods={endingSoonDeals} nowMs={nowMs} />
+      )}
 
       {/* Today's Best Deals */}
       <section className="space-y-5">
@@ -162,14 +181,17 @@ export default function HomePage() {
                 food={{
                   id: food.id,
                   name: food.name,
+                  nameBn: food.nameBn,
                   category: food.category,
                   restaurantName: food.restaurantName,
                   area: food.area,
                   imageUrl: food.imageUrl,
                   originalPrice: food.originalPrice,
+                  minPrice: food.minPrice,
                   currentPrice: food.currentPrice,
                   quantityLeft: food.quantity,
                   closingTime: food.closingTime,
+                  isSurpriseBag: food.isSurpriseBag,
                 }}
                 nowMs={nowMs}
                 to={`/foods/${food.id}`}
@@ -281,6 +303,14 @@ export default function HomePage() {
           </div>
         )}
       </section>
+
+      {/* Partner Restaurants Strip */}
+      {!dealsState.isLoading && !dealsState.error && allDeals.length > 0 && (
+        <PartnerStrip foods={allDeals} />
+      )}
+
+      {/* Community Impact Stories Carousel */}
+      <ImpactStoriesCarousel />
 
       {/* 3-Step How EcoBite Works */}
       <section className="space-y-5">

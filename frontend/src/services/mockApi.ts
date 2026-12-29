@@ -17,6 +17,8 @@ import {
   User,
   UserStatus,
 } from '../types';
+import { getFoodDescription, getFoodTitle } from '../utils/dishLocalization';
+import { translateArea } from '../utils/i18n';
 import { calculateDynamicPrice } from '../utils/pricing';
 import { ApiServiceError, getStoredToken } from './api';
 import { loadMockDb, MockDatabase, MockUserRecord, resetMockDb, saveMockDb } from './mockData';
@@ -237,12 +239,19 @@ export const mockApi = {
     }
     if (filters.search?.trim()) {
       const term = filters.search.trim().toLowerCase();
-      list = list.filter(
-        (f) =>
+      list = list.filter((f) => {
+        const titleBn = getFoodTitle(f, 'bn').toLowerCase();
+        const descBn = getFoodDescription(f, 'bn').toLowerCase();
+        const areaBn = translateArea(f.area, 'bn').toLowerCase();
+        return (
           f.name.toLowerCase().includes(term) ||
+          titleBn.includes(term) ||
+          descBn.includes(term) ||
           f.restaurantName.toLowerCase().includes(term) ||
-          f.area.toLowerCase().includes(term)
-      );
+          f.area.toLowerCase().includes(term) ||
+          areaBn.includes(term)
+        );
+      });
     }
 
     switch (filters.sort) {

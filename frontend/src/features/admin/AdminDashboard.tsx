@@ -23,6 +23,7 @@ import {
   verifyAccount,
 } from '../../services/admin';
 import { AdminStats, Donation, Order, PricingLog, User } from '../../types';
+import { getFoodTitle, translatePricingReason } from '../../utils/dishLocalization';
 import { formatBDT, formatDhakaDateTime } from '../../utils/format';
 import { formatDigits, translateArea, translateRole } from '../../utils/i18n';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -533,10 +534,12 @@ export default function AdminDashboard() {
                         </span>
                       </div>
                       <h3 className="text-base font-bold text-dark-text">
-                        {log.foodName} •{' '}
+                        {getFoodTitle({ id: log.foodId, name: log.foodName }, lang)} •{' '}
                         <span className="font-medium text-dark-text/75">{log.restaurantName}</span>
                       </h3>
-                      <p className="text-xs text-dark-text/70">{log.reason}</p>
+                      <p className="text-xs text-dark-text/70">
+                        {translatePricingReason(log.reason, lang)}
+                      </p>
                     </div>
                     <div className="flex items-center gap-2 rounded-xl bg-soft-bg px-3.5 py-2 text-sm font-bold">
                       <span className="text-dark-text/60 line-through">

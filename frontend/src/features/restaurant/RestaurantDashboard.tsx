@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  Copy,
   Edit3,
   HeartHandshake,
   Package,
@@ -39,9 +40,10 @@ import {
   Order,
   RestaurantStats,
 } from '../../types';
+import { getFoodTitle } from '../../utils/dishLocalization';
 import { formatBDT, formatDhakaDateTime } from '../../utils/format';
 import { formatDigits, translateArea, translateCategory } from '../../utils/i18n';
-import { calculateDynamicPrice } from '../../utils/pricing';
+import { calculateDynamicPrice, getPriceSchedule } from '../../utils/pricing';
 import { validateFoodFields } from '../../utils/validation';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { CountdownTimer } from '../../components/CountdownTimer';
@@ -158,6 +160,21 @@ export default function RestaurantDashboard() {
     setMinPriceStr(String(food.minPrice));
     setFoodQtyStr(String(food.quantity));
     setClosingTimeInput(toLocalInputValue(food.closingTime));
+    setFoodArea(food.area);
+    setImageUrl(food.imageUrl);
+    setFoodErrors({});
+    setFoodModalOpen(true);
+  };
+
+  const openCloneModal = (food: FoodItem) => {
+    setEditingFood(null);
+    setFoodName(food.name);
+    setFoodCategory(food.category);
+    setFoodDescription(food.description);
+    setOriginalPriceStr(String(food.originalPrice));
+    setMinPriceStr(String(food.minPrice));
+    setFoodQtyStr(String(Math.max(1, food.quantity || 5)));
+    setClosingTimeInput(toLocalInputValue());
     setFoodArea(food.area);
     setImageUrl(food.imageUrl);
     setFoodErrors({});
@@ -697,6 +714,17 @@ export default function RestaurantDashboard() {
                           <div className="flex flex-wrap gap-2 pt-1">
                             <button
                               type="button"
+                              disabled={!isVerified}
+                              onClick={() => {
+                                openCloneModal(food);
+                              }}
+                              className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-primary-green disabled:opacity-40"
+                            >
+                              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                              {isBn ? 'আবার যোগ করুন' : 'Clone'}
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => {
                                 openEditModal(food);
                               }}
@@ -762,7 +790,9 @@ export default function RestaurantDashboard() {
                           return (
                             <tr key={food.id} className="hover:bg-soft-bg/60">
                               <td className="p-3.5">
-                                <p className="font-semibold text-dark-text">{food.name}</p>
+                                <p className="font-semibold text-dark-text">
+                                  {getFoodTitle(food, lang)}
+                                </p>
                                 <p className="text-xs text-dark-text/65">
                                   {translateCategory(food.category, lang)} •{' '}
                                   {translateArea(food.area, lang)}
@@ -793,6 +823,18 @@ export default function RestaurantDashboard() {
                               </td>
                               <td className="p-3.5">
                                 <div className="flex justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={!isVerified}
+                                    onClick={() => {
+                                      openCloneModal(food);
+                                    }}
+                                    title={isBn ? 'আবার যোগ করুন' : 'Clone listing'}
+                                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-primary-green hover:bg-soft-bg disabled:opacity-40"
+                                  >
+                                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                    {isBn ? 'ক্লোন' : 'Clone'}
+                                  </button>
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -1216,15 +1258,29 @@ export default function RestaurantDashboard() {
             )}
           </div>
 
-          <div className="flex items-center justify-between rounded-xl bg-soft-bg px-4 py-3 text-sm">
-            <span className="flex items-center gap-2 font-medium text-dark-text/80">
-              <UtensilsCrossed className="h-4 w-4 text-primary-green" aria-hidden="true" />
-              {isBn ? 'লাইভ ডায়নামিক দাম:' : 'Live Dynamic Price Preview:'}
-            </span>
-            <span className="font-bold text-primary-green">
-              {formatBDT(previewPricing.currentPrice, lang)} (
-              {formatDigits(previewPricing.actualDiscountPercent, lang)}% {isBn ? 'ছাড়' : 'OFF'})
-            </span>
+          <div className="space-y-2.5 rounded-xl bg-soft-bg px-4 py-3 text-sm">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2 font-medium text-dark-text/80">
+                <UtensilsCrossed className="h-4 w-4 text-primary-green" aria-hidden="true" />
+                {isBn ? 'লাইভ ডায়নামিক দাম:' : 'Live Dynamic Price Preview:'}
+              </span>
+              <span className="font-bold text-primary-green">
+                {formatBDT(previewPricing.currentPrice, lang)} (
+                {formatDigits(previewPricing.actualDiscountPercent, lang)}% {isBn ? 'ছাড়' : 'OFF'})
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5 border-t border-slate-200/70 pt-2 text-center text-[11px]">
+              {getPriceSchedule(Number(originalPriceStr) || 0, Number(minPriceStr) || 0)
+                .filter((s) => s.discountPercent > 0)
+                .map((step) => (
+                  <div key={step.key} className="rounded-lg bg-white px-1.5 py-1">
+                    <p className="font-semibold text-dark-text/65">
+                      {formatDigits(step.discountPercent, lang)}%
+                    </p>
+                    <p className="font-bold text-primary-green">{formatBDT(step.price, lang)}</p>
+                  </div>
+                ))}
+            </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-2">

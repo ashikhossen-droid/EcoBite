@@ -48,6 +48,8 @@ export interface LoginPayload {
   password: string;
 }
 
+export type DietaryTag = 'halal' | 'veg' | 'spicy';
+
 export interface FoodItem {
   id: string;
   restaurantId: string;
@@ -55,9 +57,15 @@ export interface FoodItem {
   restaurantAddress: string;
   area: Area;
   name: string;
+  nameBn?: string;
   category: FoodCategory;
   description: string;
+  descriptionBn?: string;
   imageUrl: string;
+  imageGallery?: string[];
+  allergens?: string[];
+  dietaryTags?: DietaryTag[];
+  isSurpriseBag?: boolean;
   originalPrice: number;
   minPrice: number;
   currentPrice: number;
@@ -84,6 +92,7 @@ export interface FoodFormPayload {
   closingTime: string;
   area: Area;
   imageUrl?: string;
+  isSurpriseBag?: boolean;
 }
 
 export interface PricingLog {

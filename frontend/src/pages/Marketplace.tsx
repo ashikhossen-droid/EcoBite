@@ -1,30 +1,51 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Heart,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+} from 'lucide-react';
 import { FoodCard } from '../components/FoodCard';
 import { LoadingSkeleton } from '../components/LoadingSkeleton';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorState } from '../components/ErrorState';
+import { useFavorites } from '../context/FavoritesContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useNow } from '../hooks/useNow';
 import { getFoods } from '../services/foods';
 import { isMockMode } from '../services/auth';
 import { AREAS, CATEGORIES, FoodFilterParams, FoodItem } from '../types';
+import { getFoodDetailsExtras } from '../utils/dishLocalization';
 import { formatDigits, translateArea, translateCategory } from '../utils/i18n';
 import { calculateDynamicPrice } from '../utils/pricing';
 
 type SortOption = NonNullable<FoodFilterParams['sort']>;
 const ITEMS_PER_PAGE = 12;
 
+const POPULAR_SEARCH_CHIPS = [
+  { query: 'Kacchi', labelEn: 'Kacchi', labelBn: 'কাচ্চি' },
+  { query: 'Biryani', labelEn: 'Biryani', labelBn: 'বিরিয়ানি' },
+  { query: 'Croissant', labelEn: 'Bakery', labelBn: 'বেকারি' },
+  { query: 'Burger', labelEn: 'Burger', labelBn: 'বার্গার' },
+  { query: 'Roshmalai', labelEn: 'Sweets', labelBn: 'মিষ্টি' },
+];
+
 export default function MarketplacePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const nowMs = useNow(1000);
   const mockEnabled = isMockMode();
   const { lang, isBn } = useLanguage();
+  const { isFavorite, favoriteIds } = useFavorites();
 
   const area = searchParams.get('area') ?? 'All Areas';
   const category = searchParams.get('category') ?? 'All Categories';
   const search = searchParams.get('search') ?? '';
+  const onlyFavorites = searchParams.get('fav') === '1';
+  const onlySurprise = searchParams.get('surprise') === '1';
   const sortParam = searchParams.get('sort');
   const sort: SortOption =
     sortParam === 'lowest_price' || sortParam === 'closing_soon'
@@ -34,6 +55,7 @@ export default function MarketplacePage() {
   const currentPage = Number.isNaN(pageParam) || pageParam < 1 ? 1 : pageParam;
 
   const [searchInput, setSearchInput] = useState(search);
+  const [filtersOpenMobile, setFiltersOpenMobile] = useState(false);
   const [foods, setFoods] = useState<FoodItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -65,32 +87,42 @@ export default function MarketplacePage() {
   }, [loadFoods]);
 
   const displayedFoods = useMemo(() => {
-    if (!mockEnabled) return foods;
-    const updated = foods.map((f) => {
-      const priced = calculateDynamicPrice(f.originalPrice, f.minPrice, f.closingTime, nowMs);
-      if (
-        priced.currentPrice === f.currentPrice &&
-        priced.actualDiscountPercent === f.discountPercent
-      ) {
-        return f;
-      }
-      return {
-        ...f,
-        currentPrice: priced.currentPrice,
-        discountPercent: priced.actualDiscountPercent,
-      };
-    });
+    let base = mockEnabled
+      ? foods.map((f) => {
+          const priced = calculateDynamicPrice(f.originalPrice, f.minPrice, f.closingTime, nowMs);
+          if (
+            priced.currentPrice === f.currentPrice &&
+            priced.actualDiscountPercent === f.discountPercent
+          ) {
+            return f;
+          }
+          return {
+            ...f,
+            currentPrice: priced.currentPrice,
+            discountPercent: priced.actualDiscountPercent,
+          };
+        })
+      : foods;
+
+    if (onlyFavorites) {
+      base = base.filter((f) => isFavorite(f.id));
+    }
+    if (onlySurprise) {
+      base = base.filter(
+        (f) => getFoodDetailsExtras(f).isSurpriseBag
+      );
+    }
 
     if (sort === 'lowest_price') {
-      return [...updated].sort((a, b) => a.currentPrice - b.currentPrice);
+      return [...base].sort((a, b) => a.currentPrice - b.currentPrice);
     }
     if (sort === 'closing_soon') {
-      return [...updated].sort(
+      return [...base].sort(
         (a, b) => new Date(a.closingTime).getTime() - new Date(b.closingTime).getTime()
       );
     }
-    return [...updated].sort((a, b) => b.discountPercent - a.discountPercent);
-  }, [foods, mockEnabled, nowMs, sort]);
+    return [...base].sort((a, b) => b.discountPercent - a.discountPercent);
+  }, [foods, isFavorite, mockEnabled, nowMs, onlyFavorites, onlySurprise, sort]);
 
   const totalPages = Math.max(1, Math.ceil(displayedFoods.length / ITEMS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
@@ -167,8 +199,84 @@ export default function MarketplacePage() {
         </form>
       </div>
 
-      {/* Quick Category Chips */}
-      <div aria-label="Quick category filter" className="flex flex-wrap items-center gap-2">
+      {/* Popular Keyword + Quick Filter Chips */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-dark-text/60">
+            {isBn ? 'জনপ্রিয় খোঁজ:' : 'Popular:'}
+          </span>
+          {POPULAR_SEARCH_CHIPS.map((chip) => {
+            const active = search.toLowerCase() === chip.query.toLowerCase();
+            return (
+              <button
+                key={chip.query}
+                type="button"
+                onClick={() => {
+                  updateParams({ search: active ? null : chip.query });
+                }}
+                className={`min-h-[30px] rounded-full border px-3 text-xs font-semibold transition ${
+                  active
+                    ? 'border-primary-green bg-fresh-green/15 text-primary-green'
+                    : 'border-slate-200 bg-white text-dark-text/80 hover:border-fresh-green'
+                }`}
+              >
+                {isBn ? chip.labelBn : chip.labelEn}
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => {
+              updateParams({ surprise: onlySurprise ? null : '1' });
+            }}
+            className={`inline-flex min-h-[30px] items-center gap-1 rounded-full border px-3 text-xs font-semibold transition ${
+              onlySurprise
+                ? 'border-primary-green bg-primary-green text-white'
+                : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
+            }`}
+          >
+            <Sparkles className="h-3 w-3" aria-hidden="true" />
+            {isBn ? 'সারপ্রাইজ বক্স' : 'Surprise Box'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              updateParams({ fav: onlyFavorites ? null : '1' });
+            }}
+            className={`inline-flex min-h-[30px] items-center gap-1 rounded-full border px-3 text-xs font-semibold transition ${
+              onlyFavorites
+                ? 'border-red-500 bg-red-500 text-white'
+                : 'border-slate-200 bg-white text-dark-text hover:border-red-300'
+            }`}
+          >
+            <Heart className={`h-3 w-3 ${onlyFavorites ? 'fill-current' : ''}`} aria-hidden="true" />
+            {isBn
+              ? `পছন্দের (${formatDigits(favoriteIds.length, lang)})`
+              : `Favorites (${String(favoriteIds.length)})`}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setFiltersOpenMobile((prev) => !prev);
+            }}
+            className="ml-auto inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-dark-text sm:hidden"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-primary-green" aria-hidden="true" />
+            {filtersOpenMobile
+              ? isBn
+                ? 'ফিল্টার লুকান'
+                : 'Hide Filters'
+              : isBn
+                ? 'ফিল্টার'
+                : 'Filters'}
+          </button>
+        </div>
+
+        {/* Quick Category Chips */}
+        <div aria-label="Quick category filter" className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => {
@@ -203,10 +311,12 @@ export default function MarketplacePage() {
         })}
       </div>
 
+      </div>
+
       {/* Filter Bar */}
       <section
         aria-label="Filter listings"
-        className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-xs"
+        className={`${filtersOpenMobile ? 'block' : 'hidden'} rounded-xl border border-slate-200/80 bg-white p-4 shadow-xs sm:block`}
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
@@ -286,7 +396,11 @@ export default function MarketplacePage() {
           </div>
         </div>
 
-        {(area !== 'All Areas' || category !== 'All Categories' || search) && (
+        {(area !== 'All Areas' ||
+          category !== 'All Categories' ||
+          search ||
+          onlyFavorites ||
+          onlySurprise) && (
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-xs text-dark-text/75">
             <SlidersHorizontal className="h-3.5 w-3.5 text-primary-green" aria-hidden="true" />
             <span>{isBn ? 'সক্রিয় ফিল্টার:' : 'Active filters:'}</span>
@@ -339,14 +453,17 @@ export default function MarketplacePage() {
                 food={{
                   id: food.id,
                   name: food.name,
+                  nameBn: food.nameBn,
                   category: food.category,
                   restaurantName: food.restaurantName,
                   area: food.area,
                   imageUrl: food.imageUrl,
                   originalPrice: food.originalPrice,
+                  minPrice: food.minPrice,
                   currentPrice: food.currentPrice,
                   quantityLeft: food.quantity,
                   closingTime: food.closingTime,
+                  isSurpriseBag: food.isSurpriseBag,
                 }}
                 nowMs={nowMs}
                 to={`/foods/${food.id}`}

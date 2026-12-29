@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateDynamicPrice } from '../pricing';
+import { calculateDynamicPrice, getNextPriceDrop, getPriceSchedule } from '../pricing';
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -64,5 +64,20 @@ describe('calculateDynamicPrice', () => {
     expect(res.currentPrice).toBe(180);
     expect(res.actualDiscountPercent).toBe(40);
     expect(res.savings).toBe(120);
+  });
+
+  it('computes next upcoming price drop and clamps schedule by minPrice', () => {
+    const closing45m = new Date(now + 45 * MIN).toISOString();
+    const drop = getNextPriceDrop(400, 150, closing45m, now);
+    expect(drop).not.toBeNull();
+    expect(drop?.nextTierDiscountPercent).toBe(60);
+    expect(drop?.nextPrice).toBe(160);
+    expect(drop?.msUntilNextDrop).toBe(15 * MIN);
+
+    // When minPrice prevents further reduction, returns null
+    expect(getNextPriceDrop(400, 200, closing45m, now)).toBeNull();
+
+    const schedule = getPriceSchedule(400, 180);
+    expect(schedule.map((s) => s.price)).toEqual([400, 320, 260, 200, 180]);
   });
 });

@@ -1,4 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import {
+  getFoodTitle,
+  translateAllergen,
+  translateDietaryTag,
+  translatePricingReason,
+} from '../dishLocalization';
 import { formatBDT, formatDhakaDateTime, formatRemainingHms } from '../format';
 import {
   formatDigits,
@@ -52,5 +58,19 @@ describe('bilingual i18n and formatting helpers', () => {
   it('picks localized copy according to active language', () => {
     expect(pickText('en', 'Reserve', 'রিজার্ভ করুন')).toBe('Reserve');
     expect(pickText('bn', 'Reserve', 'রিজার্ভ করুন')).toBe('রিজার্ভ করুন');
+  });
+
+  it('localizes seeded food titles, allergens, dietary tags, and pricing reasons', () => {
+    expect(getFoodTitle({ id: 'food-1', name: 'Kacchi Biryani Surplus Box' }, 'bn')).toBe(
+      'কাচ্চি বিরিয়ানি সারপ্লাস বক্স'
+    );
+    expect(getFoodTitle({ id: 'food-1', name: 'Kacchi Biryani Surplus Box' }, 'en')).toBe(
+      'Kacchi Biryani Surplus Box'
+    );
+    expect(translateAllergen('milk', 'bn')).toBe('দুধ');
+    expect(translateDietaryTag('halal', 'bn')).toBe('হালাল');
+    expect(translatePricingReason('Under 30 minutes before closing (60% tier)', 'bn')).toContain(
+      '৬০% ধাপ'
+    );
   });
 });

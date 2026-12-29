@@ -1,42 +1,52 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Check, Copy, MapPin, ShoppingBag, Store, XCircle } from 'lucide-react';
+import { Check, Copy, Heart, Leaf, MapPin, QrCode, ShoppingBag, Store, XCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useFavorites } from '../../context/FavoritesContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useNow } from '../../hooks/useNow';
 import { ApiServiceError } from '../../services/api';
+import { getFoods } from '../../services/foods';
 import { cancelOrder, getMyOrders } from '../../services/orders';
-import { Order } from '../../types';
+import { FoodItem, Order } from '../../types';
+import { getFoodTitle } from '../../utils/dishLocalization';
 import { formatBDT, formatDhakaDateTime } from '../../utils/format';
 import { formatDigits, translateArea } from '../../utils/i18n';
+import { calculateDynamicPrice } from '../../utils/pricing';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { CountdownTimer } from '../../components/CountdownTimer';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
+import { FoodCard } from '../../components/FoodCard';
 import { LoadingSkeleton } from '../../components/LoadingSkeleton';
+import { Modal } from '../../components/Modal';
 import { StatusBadge } from '../../components/StatusBadge';
 
 export default function CustomerDashboard() {
   const { user } = useAuth();
+  const { favoriteIds } = useFavorites();
   const { lang, isBn } = useLanguage();
   const navigate = useNavigate();
   const nowMs = useNow(1000);
 
   const [orders, setOrders] = useState<Order[]>([]);
+  const [allFoods, setAllFoods] = useState<FoodItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'active' | 'history'>('active');
+  const [activeTab, setActiveTab] = useState<'active' | 'history' | 'favorites'>('active');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
+  const [pickupPassOrder, setPickupPassOrder] = useState<Order | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
 
   const loadOrders = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const list = await getMyOrders();
-      setOrders(list);
+      const [orderList, foodList] = await Promise.all([getMyOrders(), getFoods({})]);
+      setOrders(orderList);
+      setAllFoods(foodList);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load your orders.');
     } finally {
@@ -51,6 +61,19 @@ export default function CustomerDashboard() {
   const activeOrders = orders.filter((o) => o.status === 'CONFIRMED');
   const historyOrders = orders.filter((o) => o.status !== 'CONFIRMED');
   const visibleOrders = activeTab === 'active' ? activeOrders : historyOrders;
+  const savedFoods = allFoods.filter((f) => favoriteIds.includes(f.id));
+
+  const rescuedMealsCount = orders
+    .filter((o) => o.status === 'COMPLETED' || o.status === 'CONFIRMED')
+    .reduce((sum, o) => sum + o.quantity, 0);
+  const estimatedMoneySaved = orders
+    .filter((o) => o.status === 'COMPLETED' || o.status === 'CONFIRMED')
+    .reduce((sum, o) => {
+      const matched = allFoods.find((f) => f.id === o.foodId);
+      const originalUnit = matched ? matched.originalPrice : Math.round(o.unitPriceSnapshot * 1.45);
+      return sum + Math.max(0, originalUnit - o.unitPriceSnapshot) * o.quantity;
+    }, 0);
+  const co2SavedKg = Math.round(rescuedMealsCount * 2.5 * 10) / 10;
 
   const handleCopyCode = async (order: Order) => {
     if (!order.pickupCode) return;
@@ -118,11 +141,42 @@ export default function CustomerDashboard() {
         </div>
       </div>
 
+      {/* Personal Impact Wallet */}
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border border-fresh-green/25 bg-white p-4 shadow-xs">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-dark-text/65">
+            <ShoppingBag className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
+            {isBn ? 'বাঁচানো খাবার' : 'Meals Rescued'}
+          </p>
+          <p className="mt-1 text-2xl font-bold text-primary-green">
+            {formatDigits(rescuedMealsCount, lang)}
+          </p>
+        </div>
+        <div className="rounded-xl border border-fresh-green/25 bg-white p-4 shadow-xs">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-dark-text/65">
+            <Leaf className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
+            {isBn ? 'আনুমানিক সাশ্রয়' : 'Estimated Savings'}
+          </p>
+          <p className="mt-1 text-2xl font-bold text-primary-green">
+            {formatBDT(estimatedMoneySaved, lang)}
+          </p>
+        </div>
+        <div className="rounded-xl border border-fresh-green/25 bg-white p-4 shadow-xs">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-dark-text/65">
+            <Leaf className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
+            {isBn ? 'CO₂ নিঃসরণ হ্রাস (প্রায়)' : 'CO₂ Avoided (Est.)'}
+          </p>
+          <p className="mt-1 text-2xl font-bold text-primary-green">
+            {isBn ? `${formatDigits(co2SavedKg, lang)} কেজি` : `${String(co2SavedKg)} kg`}
+          </p>
+        </div>
+      </section>
+
       {/* Tabs */}
       <div
         role="tablist"
         aria-label="Order views"
-        className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-xs"
+        className="flex flex-wrap gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-xs sm:inline-flex"
       >
         <button
           type="button"
@@ -158,9 +212,29 @@ export default function CustomerDashboard() {
             ? `অর্ডার ইতিহাস (${formatDigits(historyOrders.length, lang)})`
             : `Order History (${String(historyOrders.length)})`}
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'favorites'}
+          onClick={() => {
+            setActiveTab('favorites');
+          }}
+          className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-4 text-sm font-semibold transition ${
+            activeTab === 'favorites'
+              ? 'bg-primary-green text-white'
+              : 'text-dark-text/75 hover:bg-soft-bg'
+          }`}
+        >
+          <Heart className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>
+            {isBn
+              ? `পছন্দের খাবার (${formatDigits(savedFoods.length, lang)})`
+              : `Favorites (${String(savedFoods.length)})`}
+          </span>
+        </button>
       </div>
 
-      {/* Orders List */}
+      {/* Content */}
       {isLoading ? (
         <LoadingSkeleton variant="list" count={3} />
       ) : error ? (
@@ -170,6 +244,54 @@ export default function CustomerDashboard() {
             void loadOrders();
           }}
         />
+      ) : activeTab === 'favorites' ? (
+        savedFoods.length === 0 ? (
+          <EmptyState
+            title={isBn ? 'এখনো কোনো পছন্দের খাবার নেই' : 'No saved meals yet'}
+            description={
+              isBn
+                ? 'যেকোনো খাবারের কার্ডে হার্ট আইকনে ক্লিক করে এখানে সংরক্ষণ করুন।'
+                : 'Tap the heart icon on any surplus meal card to save it here.'
+            }
+            actionLabel={isBn ? 'মার্কেটপ্লেস দেখুন' : 'Explore Marketplace'}
+            onAction={() => {
+              navigate('/marketplace');
+            }}
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {savedFoods.map((food) => {
+              const priced = calculateDynamicPrice(
+                food.originalPrice,
+                food.minPrice,
+                food.closingTime,
+                nowMs
+              );
+              return (
+                <FoodCard
+                  key={food.id}
+                  food={{
+                    id: food.id,
+                    name: food.name,
+                    nameBn: food.nameBn,
+                    category: food.category,
+                    restaurantName: food.restaurantName,
+                    area: food.area,
+                    imageUrl: food.imageUrl,
+                    originalPrice: food.originalPrice,
+                    minPrice: food.minPrice,
+                    currentPrice: priced.currentPrice,
+                    quantityLeft: food.quantity,
+                    closingTime: food.closingTime,
+                    isSurpriseBag: food.isSurpriseBag,
+                  }}
+                  nowMs={nowMs}
+                  to={`/foods/${food.id}`}
+                />
+              );
+            })}
+          </div>
+        )
       ) : visibleOrders.length === 0 ? (
         <EmptyState
           title={
@@ -221,7 +343,7 @@ export default function CustomerDashboard() {
                         to={`/foods/${order.foodId}`}
                         className="hover:text-primary-green hover:underline"
                       >
-                        {order.foodName}
+                        {getFoodTitle({ id: order.foodId, name: order.foodName }, lang)}
                       </Link>
                     </h2>
 
@@ -278,25 +400,37 @@ export default function CustomerDashboard() {
                         >
                           {order.pickupCode}
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            void handleCopyCode(order);
-                          }}
-                          className="mt-2 inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-dark-text transition hover:bg-soft-bg"
-                        >
-                          {copiedId === order.id ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
-                              <span>{isBn ? 'কপি হয়েছে' : 'Copied'}</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>{isBn ? 'কোড কপি করুন' : 'Copy Code'}</span>
-                            </>
-                          )}
-                        </button>
+                        <div className="mt-2 flex flex-wrap justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void handleCopyCode(order);
+                            }}
+                            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-dark-text transition hover:bg-soft-bg"
+                          >
+                            {copiedId === order.id ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
+                                <span>{isBn ? 'কপি হয়েছে' : 'Copied'}</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>{isBn ? 'কোড কপি করুন' : 'Copy Code'}</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPickupPassOrder(order);
+                            }}
+                            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-primary-green px-3 py-1 text-xs font-semibold text-white transition hover:bg-primary-green/90"
+                          >
+                            <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{isBn ? 'পিকআপ পাস' : 'Show Pass'}</span>
+                          </button>
+                        </div>
                       </div>
                     )}
 
@@ -356,6 +490,60 @@ export default function CustomerDashboard() {
         confirmLabel={isBn ? 'হ্যাঁ, বাতিল করুন' : 'Yes, Cancel Order'}
         cancelLabel={isBn ? 'অর্ডার রাখুন' : 'Keep Order'}
       />
+
+      {/* Counter Show Mode / Pickup Pass Modal */}
+      <Modal
+        isOpen={Boolean(pickupPassOrder)}
+        onClose={() => {
+          setPickupPassOrder(null);
+        }}
+        title={isBn ? 'দোকানে দেখানোর পিকআপ পাস' : 'Counter Pickup Pass'}
+      >
+        {pickupPassOrder && (
+          <div className="space-y-4 text-center">
+            <div className="rounded-2xl border-2 border-primary-green bg-soft-bg p-5">
+              <p className="text-xs font-semibold uppercase tracking-wider text-dark-text/70">
+                {isBn ? 'দোকানের কাউন্টারে এই কোডটি দেখান' : 'Show this code at restaurant counter'}
+              </p>
+              <p className="mt-2 select-all font-mono text-4xl font-bold tracking-[0.28em] text-primary-green sm:text-5xl">
+                {pickupPassOrder.pickupCode}
+              </p>
+              <div className="mt-3 flex justify-center">
+                <CountdownTimer closingTime={pickupPassOrder.closingTime} nowMs={nowMs} />
+              </div>
+            </div>
+
+            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-white p-4 text-left text-sm">
+              <p className="font-bold text-dark-text">
+                {getFoodTitle(
+                  { id: pickupPassOrder.foodId, name: pickupPassOrder.foodName },
+                  lang
+                )}{' '}
+                × {formatDigits(pickupPassOrder.quantity, lang)}
+              </p>
+              <p className="text-dark-text/75">
+                {pickupPassOrder.restaurantName} • {pickupPassOrder.restaurantAddress}
+              </p>
+              <p className="pt-1 font-bold text-primary-green">
+                {isBn
+                  ? `দোকানে পরিশোধযোগ্য নগদ: ${formatBDT(pickupPassOrder.totalPrice, lang)}`
+                  : `Cash Due at Counter: ${formatBDT(pickupPassOrder.totalPrice, lang)}`}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                void handleCopyCode(pickupPassOrder);
+              }}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-primary-green px-4 text-sm font-semibold text-white transition hover:bg-primary-green/90"
+            >
+              <Copy className="h-4 w-4" aria-hidden="true" />
+              <span>{isBn ? 'পিকআপ কোড কপি করুন' : 'Copy Pickup Code'}</span>
+            </button>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -214,7 +214,7 @@ export default function LoginPage() {
             {isBn ? 'এক ক্লিকে লগইন করুন (পাসওয়ার্ড: ' : 'One-click sign-in with seeded accounts (password: '}
             <span className="font-mono">Password123</span>):
           </p>
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {DEMO_ACCOUNTS.map((acc) => {
               const Icon =
                 acc.role === 'ADMIN'
@@ -234,11 +234,13 @@ export default function LoginPage() {
                     setPassword('Password123');
                     void performLogin(acc.email, 'Password123');
                   }}
-                  className="flex min-h-[42px] items-center justify-between gap-2 rounded-lg border border-slate-200 bg-soft-bg px-3 py-2 text-left text-xs font-semibold text-dark-text transition hover:border-fresh-green hover:bg-fresh-green/10 disabled:opacity-50"
+                  className="flex min-h-[48px] items-center justify-between gap-3 rounded-lg border border-slate-200 bg-soft-bg px-3 py-2 text-left text-xs font-semibold text-dark-text transition hover:border-fresh-green hover:bg-fresh-green/10 disabled:opacity-50"
                 >
-                  <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="flex min-w-0 flex-1 items-center gap-1.5">
                     <Icon className="h-3.5 w-3.5 shrink-0 text-primary-green" aria-hidden="true" />
-                    <span className="leading-tight">{isBn ? acc.labelBn : acc.labelEn}</span>
+                    <span className="break-words leading-snug">
+                      {isBn ? acc.labelBn : acc.labelEn}
+                    </span>
                   </span>
                   <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-primary-green">
                     {isBn ? acc.badgeBn : acc.badgeEn || translateRole(acc.role, lang)}
