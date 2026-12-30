@@ -135,6 +135,7 @@ export interface Order {
   totalPrice: number;
   pickupCode?: string;
   status: OrderStatus;
+  alternateCollector?: string;
   closingTime: string;
   createdAt: string;
   completedAt?: string;
@@ -164,6 +165,8 @@ export interface Donation {
   rejectedByNgoIds: string[];
   createdAt: string;
   receivedAt?: string;
+  receivedSignature?: string;
+  receiptNumber?: string;
 }
 
 export interface CreateDonationPayload {

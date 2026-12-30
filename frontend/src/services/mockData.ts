@@ -9,7 +9,7 @@
 } from '../types';
 import { calculateDynamicPrice } from '../utils/pricing';
 
-export const MOCK_DB_STORAGE_KEY = 'ecobite_mock_db_v4';
+export const MOCK_DB_STORAGE_KEY = 'ecobite_mock_db_v5';
 
 export interface MockUserRecord extends User {
   password: string;
@@ -40,6 +40,24 @@ interface SeedFoodSpec {
   minPrice: number;
   quantity: number;
   closesInMin: number;
+  tomorrowDhakaHour?: number;
+}
+
+function buildTomorrowDhakaIso(nowMs: number, hour24: number): string {
+  const dhakaNowStr = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Dhaka',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(nowMs));
+  const [yStr, mStr, dStr] = dhakaNowStr.split('-');
+  const utcDayAnchor = Date.UTC(Number(yStr), Number(mStr) - 1, Number(dStr));
+  const tomorrowMidnightDhakaAsUtc = new Date(utcDayAnchor + 24 * HOUR_MS);
+  const ty = tomorrowMidnightDhakaAsUtc.getUTCFullYear();
+  const tm = String(tomorrowMidnightDhakaAsUtc.getUTCMonth() + 1).padStart(2, '0');
+  const td = String(tomorrowMidnightDhakaAsUtc.getUTCDate()).padStart(2, '0');
+  const hh = String(hour24).padStart(2, '0');
+  return new Date(`${String(ty)}-${tm}-${td}T${hh}:30:00+06:00`).toISOString();
 }
 
 function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
@@ -281,6 +299,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
       minPrice: 220,
       quantity: 4,
       closesInMin: 270,
+      tomorrowDhakaHour: 19,
     },
 
     // --- Bakery (9 items) ---
@@ -387,6 +406,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
       minPrice: 180,
       quantity: 3,
       closesInMin: 260,
+      tomorrowDhakaHour: 18,
     },
     {
       id: 'food-18',
@@ -519,6 +539,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
       minPrice: 180,
       quantity: 3,
       closesInMin: 280,
+      tomorrowDhakaHour: 20,
     },
 
     // --- Snacks (9 items) ---
@@ -638,6 +659,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
       minPrice: 70,
       quantity: 12,
       closesInMin: 255,
+      tomorrowDhakaHour: 17,
     },
 
     // --- Desserts (9 items — real sliced JPG food photos!) ---
@@ -757,6 +779,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
       minPrice: 130,
       quantity: 7,
       closesInMin: 290,
+      tomorrowDhakaHour: 20,
     },
 
     // --- Beverages (9 items) ---
@@ -876,12 +899,15 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
       minPrice: 120,
       quantity: 5,
       closesInMin: 265,
+      tomorrowDhakaHour: 18,
     },
   ];
 
   const foods: FoodItem[] = specs.map((spec) => {
     const rest = userById.get(spec.restaurantId);
-    const closingTime = new Date(nowMs + spec.closesInMin * MIN_MS).toISOString();
+    const closingTime = spec.tomorrowDhakaHour
+      ? buildTomorrowDhakaIso(nowMs, spec.tomorrowDhakaHour)
+      : new Date(nowMs + spec.closesInMin * MIN_MS).toISOString();
     const priced = calculateDynamicPrice(spec.originalPrice, spec.minPrice, closingTime, nowMs);
     return {
       id: spec.id,
@@ -993,7 +1019,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
     }));
 
   return {
-    version: 4,
+    version: 5,
     users,
     foods,
     orders,
@@ -1011,7 +1037,7 @@ export function loadMockDb(nowMs: number = Date.now()): MockDatabase {
       const raw = window.localStorage.getItem(MOCK_DB_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<MockDatabase>;
-        if (parsed.version === 4 && Array.isArray(parsed.users) && Array.isArray(parsed.foods)) {
+        if (parsed.version === 5 && Array.isArray(parsed.users) && Array.isArray(parsed.foods)) {
           return parsed as MockDatabase;
         }
       }

@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { ApiServiceError } from '../services/api';
 import { Area, AREAS, UserRole } from '../types';
-import { translateArea } from '../utils/i18n';
+import { toAsciiDigits, translateArea } from '../utils/i18n';
 import { getDashboardPathForRole } from '../utils/roles';
 import { validateRegisterFields } from '../utils/validation';
 
@@ -87,7 +87,7 @@ export default function RegisterPage() {
       const created = await register({
         name,
         email,
-        phone,
+        phone: toAsciiDigits(phone),
         password,
         role,
         area,

@@ -120,13 +120,21 @@ export default function AboutPage() {
                     : 'Fresh meal packs rescued from landfill waste'}
                 </p>
               </div>
-              <div className="mt-5 space-y-1.5 border-t border-white/15 pt-4">
+              <div className="mt-5 space-y-2 border-t border-white/15 pt-4">
                 <div className="flex justify-between text-xs font-semibold text-white/85">
                   <span>{isBn ? 'পরিবেশ সুরক্ষা CO₂ হ্রাস' : 'Estimated CO₂ Avoided'}</span>
                   <span>
                     {isBn
                       ? `${formatDigits(Math.round(statsState.data.mealsSaved * 2.5).toLocaleString('en-US'), lang)} কেজি`
                       : `${Math.round(statsState.data.mealsSaved * 2.5).toLocaleString('en-US')} kg`}
+                  </span>
+                </div>
+                <div className="flex justify-between text-xs font-semibold text-white/85">
+                  <span>{isBn ? 'পানি সম্পদ সাশ্রয়' : 'Water Footprint Saved'}</span>
+                  <span>
+                    {isBn
+                      ? `${formatDigits((statsState.data.mealsSaved * 1000).toLocaleString('en-US'), lang)} লিটার`
+                      : `${(statsState.data.mealsSaved * 1000).toLocaleString('en-US')} L`}
                   </span>
                 </div>
                 <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/15">

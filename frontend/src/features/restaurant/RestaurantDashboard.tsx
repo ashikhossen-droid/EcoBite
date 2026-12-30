@@ -45,7 +45,7 @@ import {
 } from '../../types';
 import { getFoodTitle } from '../../utils/dishLocalization';
 import { formatBDT, formatDhakaDateTime } from '../../utils/format';
-import { formatDigits, translateArea, translateCategory } from '../../utils/i18n';
+import { formatDigits, toAsciiDigits, translateArea, translateCategory } from '../../utils/i18n';
 import { calculateDynamicPrice, getPriceSchedule } from '../../utils/pricing';
 import { validateFoodFields } from '../../utils/validation';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -616,7 +616,7 @@ export default function RestaurantDashboard() {
                   maxLength={6}
                   value={pickupCodeInput}
                   onChange={(e) => {
-                    setPickupCodeInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    setPickupCodeInput(toAsciiDigits(e.target.value).replace(/\D/g, '').slice(0, 6));
                   }}
                   placeholder={isBn ? '৬ সংখ্যার কোড' : '6-digit code'}
                   className="h-11 w-full rounded-lg border border-slate-200 bg-soft-bg px-4 text-center font-mono text-lg font-bold tracking-[0.2em] text-dark-text sm:w-48"

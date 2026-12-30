@@ -8,19 +8,26 @@ import {
 import { formatBDT, formatDhakaDateTime, formatRemainingHms } from '../format';
 import {
   formatDigits,
+  getDhakaDateKey,
   pickText,
+  toAsciiDigits,
   toBengaliDigits,
   translateArea,
   translateCategory,
   translateRole,
 } from '../i18n';
+import { isValidBdPhone } from '../validation';
 
 describe('bilingual i18n and formatting helpers', () => {
-  it('converts ASCII digits to Bengali numerals cleanly', () => {
+  it('converts ASCII and Bengali digits cleanly and validates BD phones in both scripts', () => {
     expect(toBengaliDigits(1234567890)).toBe('১২৩৪৫৬৭৮৯০');
     expect(toBengaliDigits('BDT 250 / 02:15:09')).toBe('BDT ২৫০ / ০২:১৫:০৯');
+    expect(toAsciiDigits('০১৭১১-০০০০০১')).toBe('01711-000001');
+    expect(isValidBdPhone('০১৭১১০০০০০১')).toBe(true);
+    expect(isValidBdPhone('01711000001')).toBe(true);
     expect(formatDigits('45%', 'en')).toBe('45%');
     expect(formatDigits('45%', 'bn')).toBe('৪৫%');
+    expect(getDhakaDateKey('2026-12-29T18:30:00.000Z')).toBe('2026-12-30');
   });
 
   it('translates areas, categories, and roles accurately', () => {

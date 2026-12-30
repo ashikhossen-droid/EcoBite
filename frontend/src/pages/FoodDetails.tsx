@@ -398,6 +398,12 @@ export default function FoodDetailsPage() {
                       {translateAllergen(alg, lang)}
                     </span>
                   ))}
+                  <Link
+                    to="/support#food-safety"
+                    className="ml-auto text-[11px] font-bold text-primary-green hover:underline"
+                  >
+                    {isBn ? 'খাদ্য নিরাপত্তা গাইড →' : 'Food Safety Guide →'}
+                  </Link>
                 </div>
               )}
 

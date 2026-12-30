@@ -31,6 +31,8 @@ import { useNow } from '../hooks/useNow';
 import { getFoods } from '../services/foods';
 import { AREAS, CATEGORIES, FoodCategory } from '../types';
 import { formatDigits, translateArea, translateCategory } from '../utils/i18n';
+import { calculateDynamicPrice } from '../utils/pricing';
+import { isMockMode } from '../services/auth';
 
 const CATEGORY_ICON: Record<FoodCategory, React.ComponentType<{ className?: string }>> = {
   'Rice & Biryani': Utensils,
@@ -49,8 +51,23 @@ export default function HomePage() {
 
   const fetchDeals = useCallback(() => getFoods({ sort: 'highest_discount' }), []);
   const dealsState = useAsync(fetchDeals, true);
+  const mockEnabled = isMockMode();
 
-  const allDeals = dealsState.data ?? [];
+  const allDeals = (dealsState.data ?? []).map((food) => {
+    if (!mockEnabled) return food;
+    const priced = calculateDynamicPrice(food.originalPrice, food.minPrice, food.closingTime, nowMs);
+    if (
+      priced.currentPrice === food.currentPrice &&
+      priced.actualDiscountPercent === food.discountPercent
+    ) {
+      return food;
+    }
+    return {
+      ...food,
+      currentPrice: priced.currentPrice,
+      discountPercent: priced.actualDiscountPercent,
+    };
+  });
   const bestDeals = allDeals.slice(0, 6);
   const endingSoonDeals = [...allDeals]
     .filter((item) => item.quantity > 0 && new Date(item.closingTime).getTime() > nowMs)

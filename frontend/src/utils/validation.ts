@@ -1,3 +1,5 @@
+import { toAsciiDigits } from './i18n';
+
 export const BD_PHONE_REGEX = /^01[3-9]\d{8}$/;
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -6,7 +8,7 @@ export function isValidEmail(email: string): boolean {
 }
 
 export function isValidBdPhone(phone: string): boolean {
-  return BD_PHONE_REGEX.test(phone.trim());
+  return BD_PHONE_REGEX.test(toAsciiDigits(phone).trim());
 }
 
 export function validateRegisterFields(input: {

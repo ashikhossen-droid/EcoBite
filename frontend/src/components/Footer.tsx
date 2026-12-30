@@ -21,12 +21,18 @@ export function Footer() {
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-5 text-sm text-dark-text/75">
+        <div className="flex flex-wrap items-center gap-4 text-sm text-dark-text/75">
           <Link to="/marketplace" className="hover:text-primary-green">
             {isBn ? 'মার্কেটপ্লেস' : 'Marketplace'}
           </Link>
           <Link to="/about" className="hover:text-primary-green">
             {isBn ? 'EcoBite সম্পর্কে' : 'About EcoBite'}
+          </Link>
+          <Link to="/support" className="hover:text-primary-green">
+            {isBn ? 'সাহায্য ও খাদ্য নিরাপত্তা' : 'Support & Safety'}
+          </Link>
+          <Link to="/request-store" className="hover:text-primary-green">
+            {isBn ? 'নতুন দোকান অনুরোধ' : 'Request Store'}
           </Link>
           <Link to="/register" className="hover:text-primary-green">
             {isBn ? 'যুক্ত হোন' : 'Partner With Us'}

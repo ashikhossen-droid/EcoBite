@@ -17,7 +17,7 @@ import {
   User,
   UserStatus,
 } from '../types';
-import { getFoodDescription, getFoodTitle } from '../utils/dishLocalization';
+import { getFoodDescription, getFoodDetailsExtras, getFoodTitle } from '../utils/dishLocalization';
 import { translateArea } from '../utils/i18n';
 import { calculateDynamicPrice } from '../utils/pricing';
 import { ApiServiceError, getStoredToken } from './api';
@@ -462,6 +462,12 @@ export const mockApi = {
       nowMs
     );
 
+    const fallbackImg = getFoodDetailsExtras({
+      id: `food-${String(nowMs)}`,
+      category: payload.category,
+      imageUrl: '',
+    }).imageGallery[0] ?? '/images/foods/rice-biryani-1.jpg';
+
     const newFood: FoodItem = {
       id: `food-${String(nowMs)}`,
       restaurantId: rest.id,
@@ -471,7 +477,7 @@ export const mockApi = {
       name: payload.name.trim(),
       category: payload.category,
       description: payload.description?.trim() || '',
-      imageUrl: payload.imageUrl?.trim() || '',
+      imageUrl: payload.imageUrl?.trim() || fallbackImg,
       originalPrice: Math.round(payload.originalPrice),
       minPrice: Math.round(payload.minPrice),
       currentPrice: priced.currentPrice,

@@ -5,6 +5,8 @@ import {
   Award,
   Check,
   Copy,
+  Droplets,
+  Gift,
   Heart,
   Leaf,
   MapPin,
@@ -15,6 +17,7 @@ import {
   ShoppingBag,
   Star,
   Store,
+  UserCheck,
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -58,7 +61,45 @@ export default function CustomerDashboard() {
   const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
+  const [altCollectors, setAltCollectors] = useState<Record<string, string>>(() => {
+    try {
+      const raw = window.localStorage.getItem('ecobite_alt_collectors_v1');
+      if (raw) return JSON.parse(raw) as Record<string, string>;
+    } catch {
+      // Ignore storage unavailability
+    }
+    return {};
+  });
+  const [altCollectorDraft, setAltCollectorDraft] = useState('');
   const [isCancelling, setIsCancelling] = useState(false);
+
+  const firstNameToken =
+    (user?.name ?? 'GUEST').trim().split(/\s+/)[0]?.replace(/[^a-zA-Z0-9]/g, '') || 'GUEST';
+  const referralCode = `ECO-${firstNameToken.slice(0, 6).toUpperCase()}-50`;
+
+  const saveAlternateCollector = (orderId: string, name: string) => {
+    const clean = name.trim();
+    setAltCollectors((prev) => {
+      const next: Record<string, string> = clean
+        ? { ...prev, [orderId]: clean }
+        : Object.fromEntries(Object.entries(prev).filter(([k]) => k !== orderId));
+      try {
+        window.localStorage.setItem('ecobite_alt_collectors_v1', JSON.stringify(next));
+      } catch {
+        // Ignore storage unavailability
+      }
+      return next;
+    });
+    toast.success(
+      clean
+        ? isBn
+          ? `বিকল্প সংগ্রহকারী "${clean}" সংরক্ষিত হয়েছে।`
+          : `Alternate collector "${clean}" saved.`
+        : isBn
+          ? 'বিকল্প সংগ্রহকারীর নাম সরানো হয়েছে।'
+          : 'Alternate collector cleared.'
+    );
+  };
 
   const loadOrders = useCallback(async () => {
     setIsLoading(true);
@@ -94,6 +135,7 @@ export default function CustomerDashboard() {
       return sum + Math.max(0, originalUnit - o.unitPriceSnapshot) * o.quantity;
     }, 0);
   const co2SavedKg = Math.round(rescuedMealsCount * 2.5 * 10) / 10;
+  const waterSavedLiters = rescuedMealsCount * 1000;
 
   const handleCopyCode = async (order: Order) => {
     if (!order.pickupCode) return;
@@ -119,9 +161,15 @@ export default function CustomerDashboard() {
 
   const handleSharePass = async (order: Order) => {
     const foodLabel = getFoodTitle({ id: order.foodId, name: order.foodName }, lang);
+    const friendName = altCollectors[order.id];
+    const collectorLine = friendName
+      ? isBn
+        ? `\nসংগ্রহকারী (বন্ধু): ${friendName}`
+        : `\nAuthorized Collector: ${friendName}`
+      : '';
     const shareText = isBn
-      ? `EcoBite পিকআপ পাস\nখাবার: ${foodLabel} × ${formatDigits(order.quantity, lang)}\nরেস্তোরাঁ: ${order.restaurantName} (${order.restaurantAddress})\nপিকআপ কোড: ${order.pickupCode ?? '—'}\nনগদ পরিশোধ: ${formatBDT(order.totalPrice, lang)}\nশেষ সময়: ${formatDhakaDateTime(order.closingTime, lang)}`
-      : `EcoBite Pickup Pass\nMeal: ${foodLabel} × ${String(order.quantity)}\nRestaurant: ${order.restaurantName} (${order.restaurantAddress})\nPickup Code: ${order.pickupCode ?? '—'}\nCash Due: ${formatBDT(order.totalPrice, lang)}\nPickup Before: ${formatDhakaDateTime(order.closingTime, lang)}`;
+      ? `EcoBite পিকআপ পাস\nখাবার: ${foodLabel} × ${formatDigits(order.quantity, lang)}\nরেস্তোরাঁ: ${order.restaurantName} (${order.restaurantAddress})\nপিকআপ কোড: ${order.pickupCode ?? '—'}${collectorLine}\nনগদ পরিশোধ: ${formatBDT(order.totalPrice, lang)}\nশেষ সময়: ${formatDhakaDateTime(order.closingTime, lang)}`
+      : `EcoBite Pickup Pass\nMeal: ${foodLabel} × ${String(order.quantity)}\nRestaurant: ${order.restaurantName} (${order.restaurantAddress})\nPickup Code: ${order.pickupCode ?? '—'}${collectorLine}\nCash Due: ${formatBDT(order.totalPrice, lang)}\nPickup Before: ${formatDhakaDateTime(order.closingTime, lang)}`;
 
     try {
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
@@ -208,7 +256,7 @@ export default function CustomerDashboard() {
       </div>
 
       {/* Personal Impact Wallet */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border border-fresh-green/25 bg-white p-4 shadow-xs">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-dark-text/65">
             <ShoppingBag className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
@@ -230,12 +278,61 @@ export default function CustomerDashboard() {
         <div className="rounded-xl border border-fresh-green/25 bg-white p-4 shadow-xs">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-dark-text/65">
             <Leaf className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
-            {isBn ? 'CO₂ নিঃসরণ হ্রাস (প্রায়)' : 'CO₂ Avoided (Est.)'}
+            {isBn ? 'CO₂ নিঃসরণ হ্রাস' : 'CO₂ Avoided'}
           </p>
           <p className="mt-1 text-2xl font-bold text-primary-green">
             {isBn ? `${formatDigits(co2SavedKg, lang)} কেজি` : `${String(co2SavedKg)} kg`}
           </p>
         </div>
+        <div className="rounded-xl border border-fresh-green/25 bg-white p-4 shadow-xs">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-dark-text/65">
+            <Droplets className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
+            {isBn ? 'পানি সাশ্রয় (প্রায়)' : 'Water Saved (Est.)'}
+          </p>
+          <p className="mt-1 text-2xl font-bold text-primary-green">
+            {isBn
+              ? `${formatDigits(waterSavedLiters.toLocaleString('en-US'), lang)} লিটার`
+              : `${waterSavedLiters.toLocaleString('en-US')} L`}
+          </p>
+        </div>
+      </section>
+
+      {/* Referral Invite Card */}
+      <section className="flex flex-col justify-between gap-3 rounded-2xl border border-discount-gold/40 bg-white p-4 shadow-xs sm:flex-row sm:items-center">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-discount-gold/25 text-primary-green">
+            <Gift className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 className="text-sm font-bold text-dark-text">
+              {isBn
+                ? 'বন্ধুকে আমন্ত্রণ জানান — দুজনেই ৳৫০ সাশ্রয় ক্রেডিট পান'
+                : 'Invite a Friend — Give ৳50, Get ৳50 Bonus Savings'}
+            </h2>
+            <p className="text-xs text-dark-text/70">
+              {isBn
+                ? 'আপনার রেফারেল কোডটি বন্ধুদের সাথে শেয়ার করুন:'
+                : 'Share your EcoBite referral code with neighbors and classmates:'}{' '}
+              <strong className="font-mono text-primary-green">{referralCode}</strong>
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            void navigator.clipboard.writeText(referralCode).then(() => {
+              toast.success(
+                isBn
+                  ? `রেফারেল কোড ${referralCode} কপি হয়েছে!`
+                  : `Referral code ${referralCode} copied!`
+              );
+            });
+          }}
+          className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-fresh-green/35 bg-soft-bg px-3.5 text-xs font-bold text-primary-green transition hover:bg-fresh-green hover:text-white"
+        >
+          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{isBn ? 'কোড কপি করুন' : 'Copy Referral'}</span>
+        </button>
       </section>
 
       {/* Eco Saver Badges & Streak */}
@@ -564,6 +661,7 @@ export default function CustomerDashboard() {
                             type="button"
                             onClick={() => {
                               setPickupPassOrder(order);
+                              setAltCollectorDraft(altCollectors[order.id] ?? '');
                             }}
                             className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-primary-green px-3 py-1 text-xs font-semibold text-white transition hover:bg-primary-green/90"
                           >
@@ -693,6 +791,50 @@ export default function CustomerDashboard() {
                   ? `দোকানে পরিশোধযোগ্য নগদ: ${formatBDT(pickupPassOrder.totalPrice, lang)}`
                   : `Cash Due at Counter: ${formatBDT(pickupPassOrder.totalPrice, lang)}`}
               </p>
+              {altCollectors[pickupPassOrder.id] && (
+                <p className="flex items-center gap-1 pt-1 text-xs font-semibold text-primary-green">
+                  <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {isBn
+                      ? `বিকল্প সংগ্রহকারী: ${altCollectors[pickupPassOrder.id]}`
+                      : `Ask-a-Friend Collector: ${altCollectors[pickupPassOrder.id]}`}
+                  </span>
+                </p>
+              )}
+            </div>
+
+            {/* Ask-a-Friend Alternate Collector Form */}
+            <div className="rounded-xl border border-slate-200 bg-soft-bg p-3 text-left">
+              <label
+                htmlFor="alt-collector-input"
+                className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-dark-text"
+              >
+                <UserCheck className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
+                {isBn
+                  ? 'বন্ধুকে দিয়ে সংগ্রহ করাবেন? (Ask-a-Friend)'
+                  : 'Ask-a-Friend (Alternate Collector Name)'}
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="alt-collector-input"
+                  type="text"
+                  value={altCollectorDraft}
+                  onChange={(e) => {
+                    setAltCollectorDraft(e.target.value);
+                  }}
+                  placeholder={isBn ? 'সংগ্রহকারীর নাম লিখুন...' : 'Enter friend name...'}
+                  className="h-10 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    saveAlternateCollector(pickupPassOrder.id, altCollectorDraft);
+                  }}
+                  className="min-h-[40px] rounded-lg bg-fresh-green px-3 text-xs font-bold text-white hover:bg-fresh-green/90"
+                >
+                  {isBn ? 'সংরক্ষণ' : 'Save'}
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">

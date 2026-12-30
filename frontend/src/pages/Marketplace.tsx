@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, Link } from 'react-router-dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -20,7 +20,7 @@ import { getFoods } from '../services/foods';
 import { isMockMode } from '../services/auth';
 import { AREAS, CATEGORIES, DietaryTag, FoodFilterParams, FoodItem } from '../types';
 import { getFoodDetailsExtras, translateDietaryTag } from '../utils/dishLocalization';
-import { formatDigits, translateArea, translateCategory } from '../utils/i18n';
+import { formatDigits, getDhakaDateKey, translateArea, translateCategory } from '../utils/i18n';
 import { calculateDynamicPrice } from '../utils/pricing';
 
 type SortOption = NonNullable<FoodFilterParams['sort']>;
@@ -52,6 +52,9 @@ export default function MarketplacePage() {
   const dietParam = searchParams.get('diet');
   const dietFilter: DietaryTag | null =
     dietParam === 'halal' || dietParam === 'veg' || dietParam === 'spicy' ? dietParam : null;
+  const dayParam = searchParams.get('day');
+  const dayFilter: 'today' | 'tomorrow' | 'all' =
+    dayParam === 'today' || dayParam === 'tomorrow' ? dayParam : 'all';
   const sortParam = searchParams.get('sort');
   const sort: SortOption =
     sortParam === 'lowest_price' || sortParam === 'closing_soon'
@@ -124,6 +127,14 @@ export default function MarketplacePage() {
     if (dietFilter !== null) {
       base = base.filter((f) => getFoodDetailsExtras(f).dietaryTags.includes(dietFilter));
     }
+    if (dayFilter !== 'all') {
+      const todayKey = getDhakaDateKey(nowMs);
+      const tomorrowKey = getDhakaDateKey(nowMs + 24 * 60 * 60 * 1000);
+      base = base.filter((f) => {
+        const key = getDhakaDateKey(f.closingTime);
+        return dayFilter === 'today' ? key === todayKey : key === tomorrowKey;
+      });
+    }
 
     if (sort === 'lowest_price') {
       return [...base].sort((a, b) => a.currentPrice - b.currentPrice);
@@ -134,7 +145,7 @@ export default function MarketplacePage() {
       );
     }
     return [...base].sort((a, b) => b.discountPercent - a.discountPercent);
-  }, [dietFilter, foods, isFavorite, mockEnabled, nowMs, onlyFavorites, onlySurprise, sort, validMaxPrice]);
+  }, [dayFilter, dietFilter, foods, isFavorite, mockEnabled, nowMs, onlyFavorites, onlySurprise, sort, validMaxPrice]);
 
   const totalPages = Math.max(1, Math.ceil(displayedFoods.length / ITEMS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
@@ -315,6 +326,33 @@ export default function MarketplacePage() {
             );
           })}
 
+          {(['today', 'tomorrow'] as const).map((windowKey) => {
+            const active = dayFilter === windowKey;
+            return (
+              <button
+                key={windowKey}
+                type="button"
+                onClick={() => {
+                  updateParams({ day: active ? null : windowKey });
+                }}
+                aria-pressed={active}
+                className={`min-h-[30px] rounded-full border px-3 text-xs font-semibold transition ${
+                  active
+                    ? 'border-primary-green bg-primary-green text-white shadow-xs'
+                    : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
+                }`}
+              >
+                {windowKey === 'today'
+                  ? isBn
+                    ? 'আজকের পিকআপ'
+                    : 'Pickup Today'
+                  : isBn
+                    ? 'আগামীকাল পিকআপ'
+                    : 'Pickup Tomorrow'}
+              </button>
+            );
+          })}
+
           <button
             type="button"
             onClick={() => {
@@ -460,7 +498,8 @@ export default function MarketplacePage() {
           onlyFavorites ||
           onlySurprise ||
           validMaxPrice !== null ||
-          dietFilter !== null) && (
+          dietFilter !== null ||
+          dayFilter !== 'all') && (
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-xs text-dark-text/75">
             <SlidersHorizontal className="h-3.5 w-3.5 text-primary-green" aria-hidden="true" />
             <span>{isBn ? 'সক্রিয় ফিল্টার:' : 'Active filters:'}</span>
@@ -566,6 +605,28 @@ export default function MarketplacePage() {
               </button>
             </nav>
           )}
+
+          {/* Tell Us Where Callout */}
+          <div className="flex flex-col justify-between gap-3 rounded-2xl border border-fresh-green/20 bg-white p-5 shadow-xs sm:flex-row sm:items-center">
+            <div>
+              <h2 className="text-base font-bold text-dark-text">
+                {isBn
+                  ? 'আপনার এলাকার পছন্দের রেস্তোরাঁ খুঁজে পাচ্ছেন না?'
+                  : "Don't see your favorite local bakery or kitchen?"}
+              </h2>
+              <p className="text-xs text-dark-text/70">
+                {isBn
+                  ? 'আমাদের জানান কোন এলাকা বা রেস্তোরাঁর খাবার আপনি EcoBite-এ দেখতে চান।'
+                  : 'Tell us where you want EcoBite next—we prioritize top-voted shops.'}
+              </p>
+            </div>
+            <Link
+              to="/request-store"
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-xl border border-fresh-green/40 bg-soft-bg px-4 text-xs font-bold text-primary-green transition hover:bg-fresh-green hover:text-white"
+            >
+              {isBn ? 'নতুন দোকান অনুরোধ করুন →' : 'Request a Restaurant →'}
+            </Link>
+          </div>
         </>
       )}
     </div>

@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, Clock, MapPin, Package, Store, Utensils } from 'lucide-react';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorState } from '../components/ErrorState';
@@ -15,6 +15,7 @@ import { calculateDynamicPrice } from '../utils/pricing';
 
 export default function RestaurantProfilePage() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const { lang, isBn } = useLanguage();
   const nowMs = useNow(1000);
   const mockEnabled = isMockMode();
@@ -74,6 +75,9 @@ export default function RestaurantProfilePage() {
               : 'This restaurant currently has no active closing-time surplus listings.'
           }
           actionLabel={isBn ? 'সব খাবার দেখুন' : 'Browse All Meals'}
+          onAction={() => {
+            navigate('/marketplace');
+          }}
         />
       </div>
     );

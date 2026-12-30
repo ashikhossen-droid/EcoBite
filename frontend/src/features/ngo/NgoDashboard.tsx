@@ -4,10 +4,12 @@ import {
   AlertTriangle,
   Check,
   CheckCircle2,
+  FileText,
   HeartHandshake,
   MapPin,
   MessageSquarePlus,
   Package,
+  Printer,
   Star,
   Store,
   X,
@@ -27,7 +29,6 @@ import {
 import { Donation, NgoStats } from '../../types';
 import { formatDhakaDateTime } from '../../utils/format';
 import { formatDigits, translateArea } from '../../utils/i18n';
-import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { CountdownTimer } from '../../components/CountdownTimer';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
@@ -49,6 +50,23 @@ export default function NgoDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [receiveTarget, setReceiveTarget] = useState<Donation | null>(null);
+  const [signatureInput, setSignatureInput] = useState('');
+  const [receiptTarget, setReceiptTarget] = useState<Donation | null>(null);
+  const [ngoReceipts, setNgoReceipts] = useState<
+    Partial<Record<string, { receiptNo: string; signature: string; signedAt: string }>>
+  >(() => {
+    try {
+      const raw = window.localStorage.getItem('ecobite_ngo_receipts_v1');
+      if (raw) {
+        return JSON.parse(raw) as Partial<
+          Record<string, { receiptNo: string; signature: string; signedAt: string }>
+        >;
+      }
+    } catch {
+      // Ignore storage unavailability
+    }
+    return {};
+  });
   const [reviewDonation, setReviewDonation] = useState<Donation | null>(null);
   const [ngoRating, setNgoRating] = useState(5);
   const [ngoComment, setNgoComment] = useState('');
@@ -124,13 +142,41 @@ export default function NgoDashboard() {
 
   const handleConfirmReceive = async () => {
     if (!receiveTarget || isReceiving) return;
+    const cleanSig = signatureInput.trim();
+    if (cleanSig.length < 2) {
+      toast.error(
+        isBn
+          ? 'অনুগ্রহ করে প্রতিনিধির ডিজিটাল স্বাক্ষর (নাম) লিখুন।'
+          : 'Please enter the collector digital e-signature.'
+      );
+      return;
+    }
+
     setIsReceiving(true);
     try {
-      await receiveNgoDonation(receiveTarget.id);
+      const updated = await receiveNgoDonation(receiveTarget.id);
+      const receiptNo = `ECO-NGO-${String(Date.now()).slice(-6)}`;
+      const sigRecord = {
+        receiptNo,
+        signature: cleanSig,
+        signedAt: updated.receivedAt ?? new Date().toISOString(),
+      };
+      setNgoReceipts((prev) => {
+        const next = { ...prev, [receiveTarget.id]: sigRecord };
+        try {
+          window.localStorage.setItem('ecobite_ngo_receipts_v1', JSON.stringify(next));
+        } catch {
+          // Ignore storage unavailability
+        }
+        return next;
+      });
       toast.success(
-        isBn ? 'খাবার সংগৃহীত হিসেবে চিহ্নিত হয়েছে!' : 'Food marked as received! Impact updated.'
+        isBn
+          ? `খাবার সংগৃহীত ও ই-স্বাক্ষর রসিদ #${receiptNo} তৈরি হয়েছে!`
+          : `Food received! Digital receipt #${receiptNo} generated.`
       );
       setReceiveTarget(null);
+      setSignatureInput('');
       setActiveTab('history');
       await loadAll();
     } catch (err) {
@@ -410,6 +456,7 @@ export default function NgoDashboard() {
                           type="button"
                           onClick={() => {
                             setReceiveTarget(don);
+                            setSignatureInput(user?.name ?? '');
                           }}
                           className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg bg-primary-green px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-green/90"
                         >
@@ -419,27 +466,39 @@ export default function NgoDashboard() {
                       )}
 
                       {don.status === 'RECEIVED' && (
-                        <button
-                          type="button"
-                          disabled={hasReviewed(don.id)}
-                          onClick={() => {
-                            setReviewDonation(don);
-                            setNgoRating(5);
-                            setNgoComment('');
-                          }}
-                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-fresh-green/40 bg-fresh-green/10 px-3.5 py-1.5 text-xs font-bold text-primary-green transition hover:bg-fresh-green/20 disabled:opacity-60"
-                        >
-                          <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>
-                            {hasReviewed(don.id)
-                              ? isBn
-                                ? 'রিভিউ দেওয়া হয়েছে ★'
-                                : 'Reviewed ★'
-                              : isBn
-                                ? 'এনজিও রিভিউ দিন'
-                                : 'Write NGO Review'}
-                          </span>
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReceiptTarget(don);
+                            }}
+                            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-dark-text transition hover:bg-soft-bg"
+                          >
+                            <FileText className="h-3.5 w-3.5 text-primary-green" aria-hidden="true" />
+                            <span>{isBn ? 'ডিজিটাল রসিদ' : 'E-Receipt'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={hasReviewed(don.id)}
+                            onClick={() => {
+                              setReviewDonation(don);
+                              setNgoRating(5);
+                              setNgoComment('');
+                            }}
+                            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-fresh-green/40 bg-fresh-green/10 px-3.5 py-1.5 text-xs font-bold text-primary-green transition hover:bg-fresh-green/20 disabled:opacity-60"
+                          >
+                            <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>
+                              {hasReviewed(don.id)
+                                ? isBn
+                                  ? 'রিভিউ দেওয়া হয়েছে ★'
+                                  : 'Reviewed ★'
+                                : isBn
+                                  ? 'এনজিও রিভিউ দিন'
+                                  : 'Write NGO Review'}
+                            </span>
+                          </button>
+                        </>
                       )}
                     </div>
                   </article>
@@ -450,41 +509,159 @@ export default function NgoDashboard() {
         </>
       )}
 
-      <ConfirmDialog
+      {/* Confirm Food Received + Electronic Signature Modal */}
+      <Modal
         isOpen={Boolean(receiveTarget)}
         onClose={() => {
           setReceiveTarget(null);
         }}
-        onConfirm={() => {
-          void handleConfirmReceive();
-        }}
-        isSubmitting={isReceiving}
-        title={isBn ? 'খাবার গ্রহণ নিশ্চিত করুন' : 'Confirm Food Received'}
-        description={
-          receiveTarget ? (
-            <p>
+        title={isBn ? 'খাবার গ্রহণ ও ডিজিটাল স্বাক্ষর' : 'Confirm Collection & E-Signature'}
+        maxWidthClass="max-w-md"
+      >
+        {receiveTarget && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleConfirmReceive();
+            }}
+            className="space-y-4"
+          >
+            <p className="text-sm text-dark-text/80">
               {isBn ? (
                 <>
-                  আপনি কি নিশ্চিত যে <strong>{receiveTarget.restaurantName}</strong> থেকে{' '}
+                  <strong>{receiveTarget.restaurantName}</strong> থেকে{' '}
                   <strong>
                     {formatDigits(receiveTarget.quantity, lang)}টি {receiveTarget.foodName}
                   </strong>{' '}
-                  সংগ্রহ করেছেন?
+                  সংগ্রহ নিশ্চিত করে নিচে ডিজিটাল স্বাক্ষর দিন।
                 </>
               ) : (
                 <>
-                  Confirm that your team has collected{' '}
+                  Confirm receipt of{' '}
                   <strong>
                     {receiveTarget.quantity} portions of {receiveTarget.foodName}
                   </strong>{' '}
-                  from <strong>{receiveTarget.restaurantName}</strong>?
+                  from <strong>{receiveTarget.restaurantName}</strong> with your digital signature.
                 </>
               )}
             </p>
-          ) : null
-        }
-        confirmLabel={isBn ? 'সংগ্রহ নিশ্চিত করুন' : 'Confirm Received'}
-      />
+
+            <div>
+              <label
+                htmlFor="ngo-esign-input"
+                className="mb-1 block text-xs font-semibold text-dark-text"
+              >
+                {isBn
+                  ? 'সংগ্রহকারী প্রতিনিধির ডিজিটাল স্বাক্ষর (পূর্ণ নাম)'
+                  : 'Collector Digital Signature (Full Name)'}
+              </label>
+              <input
+                id="ngo-esign-input"
+                type="text"
+                required
+                value={signatureInput}
+                onChange={(e) => {
+                  setSignatureInput(e.target.value);
+                }}
+                placeholder={
+                  isBn ? 'যেমন: রাশেদুল করিম (স্বেচ্ছাসেবক)' : 'e.g. Rashedul Karim (Volunteer)'
+                }
+                className="h-11 w-full rounded-lg border border-slate-200 px-3 font-serif text-base italic text-primary-green"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setReceiveTarget(null);
+                }}
+                className="min-h-[42px] rounded-lg border border-slate-200 px-4 text-sm font-semibold text-dark-text"
+              >
+                {isBn ? 'বাতিল' : 'Cancel'}
+              </button>
+              <button
+                type="submit"
+                disabled={isReceiving}
+                className="min-h-[42px] rounded-lg bg-primary-green px-5 text-sm font-semibold text-white disabled:opacity-50"
+              >
+                {isReceiving
+                  ? isBn
+                    ? 'সংরক্ষণ হচ্ছে...'
+                    : 'Signing...'
+                  : isBn
+                    ? 'স্বাক্ষর ও রসিদ নিশ্চিত করুন'
+                    : 'Sign & Confirm Receipt'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Digital Handover Receipt Modal */}
+      <Modal
+        isOpen={Boolean(receiptTarget)}
+        onClose={() => {
+          setReceiptTarget(null);
+        }}
+        title={isBn ? 'অনুদান প্রাপ্তিস্বীকার ডিজিটাল রসিদ' : 'Official Donation E-Receipt'}
+        maxWidthClass="max-w-md"
+      >
+        {receiptTarget && (
+          <div className="space-y-4">
+            <div className="space-y-2 rounded-2xl border-2 border-dashed border-fresh-green/45 bg-soft-bg p-4 text-sm">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                <span className="font-bold text-primary-green">EcoBite E-Receipt</span>
+                <span className="font-mono text-xs font-bold text-dark-text">
+                  {ngoReceipts[receiptTarget.id]?.receiptNo ??
+                    `ECO-NGO-${receiptTarget.id.slice(-4).toUpperCase()}`}
+                </span>
+              </div>
+              <p>
+                <strong>{isBn ? 'দাতা রেস্তোরাঁ:' : 'Donor Kitchen:'}</strong>{' '}
+                {receiptTarget.restaurantName}
+              </p>
+              <p>
+                <strong>{isBn ? 'গ্রহীতা এনজিও:' : 'Receiving NGO:'}</strong>{' '}
+                {receiptTarget.acceptedByNgoName ?? user?.name}
+              </p>
+              <p>
+                <strong>{isBn ? 'খাবার ও পরিমাণ:' : 'Surplus Meal:'}</strong>{' '}
+                {receiptTarget.foodName} × {formatDigits(receiptTarget.quantity, lang)}
+              </p>
+              <p>
+                <strong>{isBn ? 'সংগ্রহের সময়:' : 'Collected At:'}</strong>{' '}
+                {formatDhakaDateTime(
+                  ngoReceipts[receiptTarget.id]?.signedAt ??
+                    receiptTarget.receivedAt ??
+                    receiptTarget.createdAt,
+                  lang
+                )}
+              </p>
+              <div className="mt-2 rounded-lg bg-white px-3 py-2">
+                <p className="text-[11px] font-semibold text-dark-text/65">
+                  {isBn ? 'ডিজিটাল স্বাক্ষর:' : 'Verified Digital Signature:'}
+                </p>
+                <p className="font-serif text-base font-bold italic text-primary-green">
+                  {ngoReceipts[receiptTarget.id]?.signature ??
+                    (user?.name ? `${user.name} (Verified)` : 'EcoBite Verified NGO')}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                window.print();
+              }}
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-primary-green px-4 text-sm font-semibold text-white hover:bg-primary-green/90"
+            >
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              <span>{isBn ? 'রসিদ প্রিন্ট / PDF সংরক্ষণ' : 'Print / Save PDF Receipt'}</span>
+            </button>
+          </div>
+        )}
+      </Modal>
 
       {/* NGO Donation Review Modal */}
       <Modal

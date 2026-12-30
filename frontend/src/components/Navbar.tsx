@@ -38,6 +38,7 @@ export function Navbar() {
     { label: isBn ? 'হোম' : 'Home', to: '/' },
     { label: isBn ? 'মার্কেটপ্লেস' : 'Marketplace', to: '/marketplace' },
     { label: isBn ? 'আমাদের সম্পর্কে' : 'About', to: '/about' },
+    { label: isBn ? 'সাহায্য' : 'Support', to: '/support' },
   ];
 
   const navItemClass = ({ isActive }: { isActive: boolean }) =>

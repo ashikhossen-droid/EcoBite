@@ -13,6 +13,8 @@ import HomePage from './pages/Home';
 const MarketplacePage = lazy(() => import('./pages/Marketplace'));
 const FoodDetailsPage = lazy(() => import('./pages/FoodDetails'));
 const RestaurantProfilePage = lazy(() => import('./pages/RestaurantProfile'));
+const SupportPage = lazy(() => import('./pages/Support'));
+const RequestStorePage = lazy(() => import('./pages/RequestStore'));
 const AboutPage = lazy(() => import('./pages/About'));
 const LoginPage = lazy(() => import('./pages/Login'));
 const RegisterPage = lazy(() => import('./pages/Register'));
@@ -58,6 +60,8 @@ export default function App() {
           <Route path="/marketplace" element={<MarketplacePage />} />
           <Route path="/foods/:id" element={<FoodDetailsPage />} />
           <Route path="/restaurants/:id" element={<RestaurantProfilePage />} />
+          <Route path="/support" element={<SupportPage />} />
+          <Route path="/request-store" element={<RequestStorePage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
