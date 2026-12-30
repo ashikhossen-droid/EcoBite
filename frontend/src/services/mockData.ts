@@ -9,7 +9,7 @@
 } from '../types';
 import { calculateDynamicPrice } from '../utils/pricing';
 
-export const MOCK_DB_STORAGE_KEY = 'ecobite_mock_db_v3';
+export const MOCK_DB_STORAGE_KEY = 'ecobite_mock_db_v4';
 
 export interface MockUserRecord extends User {
   password: string;
@@ -220,7 +220,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
     {
       id: 'food-5',
       restaurantId: 'user-rest-3',
-      area: 'Gulshan',
+      area: 'Banani',
       name: 'Hyderabadi Chicken Dum Biryani',
       category: 'Rice & Biryani',
       description: 'Aromatic basmati biryani layered with saffron, mint, and roasted chicken.',
@@ -259,7 +259,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
     {
       id: 'food-8',
       restaurantId: 'user-rest-5',
-      area: 'Pallabi',
+      area: 'Mohammadpur',
       name: 'Masala Egg Biryani Box',
       category: 'Rice & Biryani',
       description: 'Hearty spiced rice with two roasted masala eggs and raita.',
@@ -326,7 +326,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
     {
       id: 'food-13',
       restaurantId: 'user-rest-4',
-      area: 'Uttara',
+      area: 'Bashundhara',
       name: 'Rosemary Garlic Focaccia Loaf',
       category: 'Bakery',
       description: 'Soft olive-oil focaccia topped with roasted garlic and herbs.',
@@ -378,7 +378,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
     {
       id: 'food-17',
       restaurantId: 'user-rest-3',
-      area: 'Gulshan',
+      area: 'Banani',
       name: 'Country Sourdough Boule',
       category: 'Bakery',
       description: 'Slow-fermented crusty sourdough loaf baked fresh at 11 AM.',
@@ -458,7 +458,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
     {
       id: 'food-23',
       restaurantId: 'user-rest-4',
-      area: 'Uttara',
+      area: 'Badda',
       name: 'BBQ Chicken Sub Sandwich',
       category: 'Fast Food',
       description: '12-inch toasted sub loaded with smoky BBQ chicken and veggies.',
@@ -484,7 +484,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
     {
       id: 'food-25',
       restaurantId: 'user-rest-3',
-      area: 'Gulshan',
+      area: 'Motijheel',
       name: 'Classic Smash Burger Single',
       category: 'Fast Food',
       description: 'Brioche bun smash burger with caramelized onions and melted cheese.',
@@ -564,7 +564,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
     {
       id: 'food-31',
       restaurantId: 'user-rest-4',
-      area: 'Mirpur',
+      area: 'Mohammadpur',
       name: 'Vegetable Spring Roll Box (6 pcs)',
       category: 'Snacks',
       description: 'Lightly fried vegetable spring rolls with sweet chili sauce.',
@@ -603,7 +603,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
     {
       id: 'food-34',
       restaurantId: 'user-rest-4',
-      area: 'Uttara',
+      area: 'Bashundhara',
       name: 'Masala Potato Wedges Tub',
       category: 'Snacks',
       description: 'Oven-baked spiced skin-on potato wedges with garlic dip.',
@@ -683,7 +683,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
     {
       id: 'food-40',
       restaurantId: 'user-rest-4',
-      area: 'Uttara',
+      area: 'Badda',
       name: 'Warm Syrup Gulab Jamun Cup',
       category: 'Desserts',
       description: 'Four soft golden gulab jamuns topped with slivered pistachios.',
@@ -709,7 +709,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
     {
       id: 'food-42',
       restaurantId: 'user-rest-3',
-      area: 'Gulshan',
+      area: 'Motijheel',
       name: 'Classic Caramel Custard Pudding',
       category: 'Desserts',
       description: 'Silky baked vanilla custard glazed with amber caramel.',
@@ -789,7 +789,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
     {
       id: 'food-48',
       restaurantId: 'user-rest-4',
-      area: 'Uttara',
+      area: 'Banani',
       name: 'Fresh Mint Lemon Cooler Pack',
       category: 'Beverages',
       description: 'Two refreshing mint-lime coolers bottled fresh this afternoon.',
@@ -841,7 +841,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
     {
       id: 'food-52',
       restaurantId: 'user-rest-3',
-      area: 'Gulshan',
+      area: 'Bashundhara',
       name: 'Iced Caramel Macchiato Cup',
       category: 'Beverages',
       description: 'Double-shot espresso layered over milk and caramel drizzle.',
@@ -993,7 +993,7 @@ function buildSeedDatabase(nowMs: number = Date.now()): MockDatabase {
     }));
 
   return {
-    version: 3,
+    version: 4,
     users,
     foods,
     orders,
@@ -1011,7 +1011,7 @@ export function loadMockDb(nowMs: number = Date.now()): MockDatabase {
       const raw = window.localStorage.getItem(MOCK_DB_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<MockDatabase>;
-        if (parsed.version === 3 && Array.isArray(parsed.users) && Array.isArray(parsed.foods)) {
+        if (parsed.version === 4 && Array.isArray(parsed.users) && Array.isArray(parsed.foods)) {
           return parsed as MockDatabase;
         }
       }

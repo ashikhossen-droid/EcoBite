@@ -31,7 +31,7 @@ export function ScrollToTopButton() {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }}
       aria-label={isBn ? 'উপরে ফিরে যান' : 'Scroll to top'}
-      className="fixed right-4 bottom-20 z-30 inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-primary-green shadow-md transition hover:-translate-y-0.5 hover:border-fresh-green hover:bg-soft-bg md:bottom-6"
+      className="fixed right-4 bottom-6 z-30 hidden h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-primary-green shadow-md transition hover:-translate-y-0.5 hover:border-fresh-green hover:bg-soft-bg md:inline-flex"
     >
       <ArrowUp className="h-5 w-5" aria-hidden="true" />
     </button>

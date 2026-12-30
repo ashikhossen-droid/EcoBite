@@ -159,23 +159,23 @@ export function HeroCarousel() {
       aria-roledescription="carousel"
       aria-label={isBn ? 'বিশেষ অফার ক্যারোজেল' : 'Featured deals carousel'}
     >
-      <div className="relative aspect-[4/3] w-full sm:aspect-[16/11]">
+      <div className="relative h-[320px] w-full sm:h-[380px] lg:h-[420px]">
         <img
           src={current.imageUrl}
           alt={isBn ? current.titleBn : current.titleEn}
           className="h-full w-full object-cover transition duration-500"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-black/15" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
 
         {/* Top Row: Discount Pill + Area & Play/Pause */}
-        <div className="absolute inset-x-3.5 top-3.5 flex items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full bg-discount-gold px-3 py-1 text-xs font-bold text-primary-green shadow-xs">
+        <div className="absolute inset-x-3.5 top-3.5 flex items-center justify-between gap-2 sm:inset-x-6 sm:top-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-discount-gold px-3 py-1 text-[11px] font-bold text-primary-green shadow-xs sm:px-3.5 sm:text-xs">
               <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
               {isBn ? current.discountTextBn : current.discountTextEn}
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
-              <Clock className="h-3 w-3 text-discount-gold" aria-hidden="true" />
+            <span className="hidden items-center gap-1 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-white sm:inline-flex">
+              <Clock className="h-3.5 w-3.5 text-discount-gold" aria-hidden="true" />
               {isBn ? current.areaBn : current.areaEn}
             </span>
           </div>
@@ -194,7 +194,7 @@ export function HeroCarousel() {
                   : 'Pause carousel'
             }
             aria-pressed={userPaused}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs transition hover:bg-black/80"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80"
           >
             {userPaused ? (
               <Play className="h-4 w-4" aria-hidden="true" />
@@ -205,20 +205,20 @@ export function HeroCarousel() {
         </div>
 
         {/* Slide Content */}
-        <div className="absolute inset-x-4 bottom-4 space-y-2">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-discount-gold">
+        <div className="absolute inset-x-4 bottom-4 space-y-2 sm:inset-x-6 sm:bottom-6">
+          <p className="text-xs font-bold uppercase tracking-wider text-discount-gold">
             {isBn ? current.badgeBn : current.badgeEn}
           </p>
-          <h2 className="text-lg font-bold leading-snug text-white sm:text-xl">
+          <h2 className="max-w-2xl text-xl font-bold leading-snug text-white sm:text-3xl">
             {isBn ? current.titleBn : current.titleEn}
           </h2>
-          <p className="line-clamp-2 text-xs text-white/85">
+          <p className="line-clamp-2 max-w-xl text-xs text-white/90 sm:text-sm">
             {isBn ? current.subtitleBn : current.subtitleEn}
           </p>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div className="inline-flex items-baseline gap-2 rounded-lg bg-white/95 px-3 py-1.5 shadow-xs">
-              <span className="text-base font-bold text-primary-green">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="inline-flex items-baseline gap-2 rounded-lg bg-white px-3.5 py-1.5 shadow-xs">
+              <span className="text-lg font-bold text-primary-green">
                 {formatBDT(current.samplePrice, lang)}
               </span>
               <span className="text-xs text-dark-text/50 line-through">
@@ -228,18 +228,18 @@ export function HeroCarousel() {
 
             <Link
               to={current.to}
-              className="inline-flex min-h-[38px] items-center gap-1 rounded-lg bg-fresh-green px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-fresh-green/90"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-fresh-green px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-fresh-green/90 sm:text-sm"
             >
               <span>{isBn ? current.ctaBn : current.ctaEn}</span>
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         </div>
       </div>
 
       {/* Bottom Thumbnail Strip + Arrows */}
-      <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-white px-3 py-2.5">
-        <div className="flex items-center gap-1.5">
+      <div className="flex items-center justify-between gap-3 border-t border-slate-100 bg-white px-4 py-3">
+        <div className="flex items-center gap-2">
           {HERO_SLIDES.map((slide, idx) => (
             <button
               key={slide.id}
@@ -253,7 +253,7 @@ export function HeroCarousel() {
                   : `Go to slide ${String(idx + 1)}`
               }
               aria-current={idx === activeIndex}
-              className={`h-9 w-12 overflow-hidden rounded-lg border-2 transition ${
+              className={`h-10 w-14 overflow-hidden rounded-lg border-2 transition sm:h-11 sm:w-16 ${
                 idx === activeIndex
                   ? 'border-primary-green ring-2 ring-fresh-green/30'
                   : 'border-transparent opacity-65 hover:opacity-100'
@@ -264,12 +264,12 @@ export function HeroCarousel() {
           ))}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={goPrev}
             aria-label={isBn ? 'আগের স্লাইড' : 'Previous slide'}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-soft-bg text-dark-text transition hover:border-fresh-green hover:text-primary-green"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-soft-bg text-dark-text transition hover:border-fresh-green hover:text-primary-green"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -277,7 +277,7 @@ export function HeroCarousel() {
             type="button"
             onClick={goNext}
             aria-label={isBn ? 'পরের স্লাইড' : 'Next slide'}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-soft-bg text-dark-text transition hover:border-fresh-green hover:text-primary-green"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-soft-bg text-dark-text transition hover:border-fresh-green hover:text-primary-green"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>

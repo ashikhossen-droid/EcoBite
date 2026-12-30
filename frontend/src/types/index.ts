@@ -1,7 +1,18 @@
 export type UserRole = 'CUSTOMER' | 'RESTAURANT' | 'NGO' | 'ADMIN';
 export type UserStatus = 'ACTIVE' | 'SUSPENDED';
 
-export const AREAS = ['Mirpur', 'Pallabi', 'Uttara', 'Dhanmondi', 'Gulshan'] as const;
+export const AREAS = [
+  'Mirpur',
+  'Pallabi',
+  'Uttara',
+  'Dhanmondi',
+  'Gulshan',
+  'Banani',
+  'Mohammadpur',
+  'Bashundhara',
+  'Badda',
+  'Motijheel',
+] as const;
 export type Area = (typeof AREAS)[number];
 export type AreaFilter = Area | 'All Areas';
 

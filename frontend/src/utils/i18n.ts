@@ -18,6 +18,11 @@ const AREA_BN: Record<Area | 'All Areas', string> = {
   Uttara: 'উত্তরা',
   Dhanmondi: 'ধানমন্ডি',
   Gulshan: 'গুলশান',
+  Banani: 'বনানী',
+  Mohammadpur: 'মোহাম্মদপুর',
+  Bashundhara: 'বসুন্ধরা',
+  Badda: 'বাড্ডা',
+  Motijheel: 'মতিঝিল',
 };
 
 const CATEGORY_BN: Record<FoodCategory | 'All Categories', string> = {

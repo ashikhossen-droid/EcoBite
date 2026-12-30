@@ -26,6 +26,8 @@ describe('bilingual i18n and formatting helpers', () => {
   it('translates areas, categories, and roles accurately', () => {
     expect(translateArea('Mirpur', 'en')).toBe('Mirpur');
     expect(translateArea('Mirpur', 'bn')).toBe('মিরপুর');
+    expect(translateArea('Banani', 'bn')).toBe('বনানী');
+    expect(translateArea('Bashundhara', 'bn')).toBe('বসুন্ধরা');
     expect(translateArea('All Areas', 'bn')).toBe('সব এলাকা');
 
     expect(translateCategory('Rice & Biryani', 'en')).toBe('Rice & Biryani');

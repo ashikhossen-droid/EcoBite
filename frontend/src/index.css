@@ -67,3 +67,7 @@
 .ecobite-marquee-paused .ecobite-marquee-track {
   animation-play-state: paused;
 }
+
+.font-display-serif {
+  font-family: "Noto Serif Bengali", "Playfair Display", Georgia, "Nirmala UI", serif;
+}
