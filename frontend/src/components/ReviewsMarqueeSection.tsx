@@ -1,5 +1,7 @@
 import { HeartHandshake, Quote, ShieldCheck, Star, Store, UserCheck } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useReviews } from '../context/ReviewsContext';
+import { translateArea } from '../utils/i18n';
 
 type ReviewerKind = 'customer' | 'donor' | 'ngo';
 
@@ -16,6 +18,7 @@ interface ReviewItem {
   quoteBn: string;
   highlightEn: string;
   highlightBn: string;
+  rating?: number;
 }
 
 const ROW_ONE_REVIEWS: ReviewItem[] = [
@@ -209,9 +212,16 @@ function ReviewCard({ review, isBn }: { review: ReviewItem; isBn: boolean }) {
             <Icon className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isBn ? review.roleBn : review.roleEn}</span>
           </span>
-          <div className="flex items-center gap-0.5 text-discount-gold" aria-label="5 stars">
+          <div
+            className="flex items-center gap-0.5 text-discount-gold"
+            aria-label={`${String(review.rating ?? 5)} stars`}
+          >
             {[1, 2, 3, 4, 5].map((n) => (
-              <Star key={n} className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+              <Star
+                key={n}
+                className={`h-3.5 w-3.5 ${(review.rating ?? 5) >= n ? 'fill-current' : 'opacity-30'}`}
+                aria-hidden="true"
+              />
             ))}
           </div>
         </div>
@@ -243,7 +253,43 @@ function ReviewCard({ review, isBn }: { review: ReviewItem; isBn: boolean }) {
 }
 
 export function ReviewsMarqueeSection() {
-  const { isBn } = useLanguage();
+  const { lang, isBn } = useLanguage();
+  const { userReviews } = useReviews();
+
+  const mappedUserReviews: ReviewItem[] = userReviews.map((ur) => ({
+    id: ur.id,
+    kind: ur.kind,
+    nameEn: ur.authorName,
+    nameBn: ur.authorName,
+    roleEn:
+      ur.kind === 'customer'
+        ? 'Verified Customer'
+        : ur.kind === 'ngo'
+          ? 'Partner NGO'
+          : 'Partner Donor',
+    roleBn:
+      ur.kind === 'customer'
+        ? 'ক্রেতা রিভিউ'
+        : ur.kind === 'ngo'
+          ? 'এনজিও রিভিউ'
+          : 'ডোনার রিভিউ',
+    areaEn: ur.area,
+    areaBn: translateArea(ur.area, lang),
+    quoteEn: ur.comment,
+    quoteBn: ur.comment,
+    highlightEn: `${String(ur.rating)}★ Verified`,
+    highlightBn: `${String(ur.rating)}★ যাচাইকৃত`,
+    rating: ur.rating,
+  }));
+
+  const row1 = [
+    ...mappedUserReviews.filter((r) => r.kind === 'customer'),
+    ...ROW_ONE_REVIEWS,
+  ];
+  const row2 = [
+    ...mappedUserReviews.filter((r) => r.kind !== 'customer'),
+    ...ROW_TWO_REVIEWS,
+  ];
 
   return (
     <section className="space-y-5">
@@ -269,7 +315,7 @@ export function ReviewsMarqueeSection() {
           >
             {[0, 1].map((dupIdx) => (
               <div key={dupIdx} className="flex shrink-0 gap-4" aria-hidden={dupIdx === 1}>
-                {ROW_ONE_REVIEWS.map((review) => (
+                {row1.map((review) => (
                   <ReviewCard key={`${String(dupIdx)}-${review.id}`} review={review} isBn={isBn} />
                 ))}
               </div>
@@ -285,7 +331,7 @@ export function ReviewsMarqueeSection() {
           >
             {[0, 1].map((dupIdx) => (
               <div key={dupIdx} className="flex shrink-0 gap-4" aria-hidden={dupIdx === 1}>
-                {ROW_TWO_REVIEWS.map((review) => (
+                {row2.map((review) => (
                   <ReviewCard key={`${String(dupIdx)}-${review.id}`} review={review} isBn={isBn} />
                 ))}
               </div>

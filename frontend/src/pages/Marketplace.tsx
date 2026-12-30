@@ -18,8 +18,8 @@ import { useLanguage } from '../context/LanguageContext';
 import { useNow } from '../hooks/useNow';
 import { getFoods } from '../services/foods';
 import { isMockMode } from '../services/auth';
-import { AREAS, CATEGORIES, FoodFilterParams, FoodItem } from '../types';
-import { getFoodDetailsExtras } from '../utils/dishLocalization';
+import { AREAS, CATEGORIES, DietaryTag, FoodFilterParams, FoodItem } from '../types';
+import { getFoodDetailsExtras, translateDietaryTag } from '../utils/dishLocalization';
 import { formatDigits, translateArea, translateCategory } from '../utils/i18n';
 import { calculateDynamicPrice } from '../utils/pricing';
 
@@ -49,6 +49,9 @@ export default function MarketplacePage() {
   const maxPriceParam = searchParams.get('maxPrice');
   const maxPrice = maxPriceParam ? Number.parseInt(maxPriceParam, 10) : null;
   const validMaxPrice = maxPrice && !Number.isNaN(maxPrice) && maxPrice > 0 ? maxPrice : null;
+  const dietParam = searchParams.get('diet');
+  const dietFilter: DietaryTag | null =
+    dietParam === 'halal' || dietParam === 'veg' || dietParam === 'spicy' ? dietParam : null;
   const sortParam = searchParams.get('sort');
   const sort: SortOption =
     sortParam === 'lowest_price' || sortParam === 'closing_soon'
@@ -118,6 +121,9 @@ export default function MarketplacePage() {
     if (validMaxPrice !== null) {
       base = base.filter((f) => f.currentPrice <= validMaxPrice);
     }
+    if (dietFilter !== null) {
+      base = base.filter((f) => getFoodDetailsExtras(f).dietaryTags.includes(dietFilter));
+    }
 
     if (sort === 'lowest_price') {
       return [...base].sort((a, b) => a.currentPrice - b.currentPrice);
@@ -128,7 +134,7 @@ export default function MarketplacePage() {
       );
     }
     return [...base].sort((a, b) => b.discountPercent - a.discountPercent);
-  }, [foods, isFavorite, mockEnabled, nowMs, onlyFavorites, onlySurprise, sort, validMaxPrice]);
+  }, [dietFilter, foods, isFavorite, mockEnabled, nowMs, onlyFavorites, onlySurprise, sort, validMaxPrice]);
 
   const totalPages = Math.max(1, Math.ceil(displayedFoods.length / ITEMS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
@@ -284,6 +290,31 @@ export default function MarketplacePage() {
             );
           })}
 
+          {(['halal', 'veg', 'spicy'] as const).map((tag) => {
+            const active = dietFilter === tag;
+            return (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => {
+                  updateParams({ diet: active ? null : tag });
+                }}
+                aria-pressed={active}
+                className={`min-h-[30px] rounded-full border px-3 text-xs font-semibold transition ${
+                  active
+                    ? 'border-fresh-green bg-fresh-green text-white shadow-xs'
+                    : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
+                }`}
+              >
+                {tag === 'halal' && isBn
+                  ? 'শুধু হালাল'
+                  : tag === 'veg' && isBn
+                    ? 'শুধু নিরামিষ'
+                    : translateDietaryTag(tag, lang)}
+              </button>
+            );
+          })}
+
           <button
             type="button"
             onClick={() => {
@@ -428,7 +459,8 @@ export default function MarketplacePage() {
           search ||
           onlyFavorites ||
           onlySurprise ||
-          validMaxPrice !== null) && (
+          validMaxPrice !== null ||
+          dietFilter !== null) && (
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 text-xs text-dark-text/75">
             <SlidersHorizontal className="h-3.5 w-3.5 text-primary-green" aria-hidden="true" />
             <span>{isBn ? 'সক্রিয় ফিল্টার:' : 'Active filters:'}</span>

@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import { getDashboardPathForRole } from './utils/roles';
@@ -8,18 +9,19 @@ import { Footer } from './components/Footer';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { LoadingSkeleton } from './components/LoadingSkeleton';
 import HomePage from './pages/Home';
-import MarketplacePage from './pages/Marketplace';
-import FoodDetailsPage from './pages/FoodDetails';
-import RestaurantProfilePage from './pages/RestaurantProfile';
-import AboutPage from './pages/About';
-import LoginPage from './pages/Login';
-import RegisterPage from './pages/Register';
-import NotFoundPage from './pages/NotFound';
-import UnauthorizedPage from './pages/Unauthorized';
-import CustomerDashboard from './features/customer/CustomerDashboard';
-import RestaurantDashboard from './features/restaurant/RestaurantDashboard';
-import NgoDashboard from './features/ngo/NgoDashboard';
-import AdminDashboard from './features/admin/AdminDashboard';
+
+const MarketplacePage = lazy(() => import('./pages/Marketplace'));
+const FoodDetailsPage = lazy(() => import('./pages/FoodDetails'));
+const RestaurantProfilePage = lazy(() => import('./pages/RestaurantProfile'));
+const AboutPage = lazy(() => import('./pages/About'));
+const LoginPage = lazy(() => import('./pages/Login'));
+const RegisterPage = lazy(() => import('./pages/Register'));
+const NotFoundPage = lazy(() => import('./pages/NotFound'));
+const UnauthorizedPage = lazy(() => import('./pages/Unauthorized'));
+const CustomerDashboard = lazy(() => import('./features/customer/CustomerDashboard'));
+const RestaurantDashboard = lazy(() => import('./features/restaurant/RestaurantDashboard'));
+const NgoDashboard = lazy(() => import('./features/ngo/NgoDashboard'));
+const AdminDashboard = lazy(() => import('./features/admin/AdminDashboard'));
 
 function DashboardRedirect() {
   const { user, isLoading } = useAuth();
@@ -44,7 +46,14 @@ export default function App() {
     <div className="flex min-h-screen flex-col bg-soft-bg text-dark-text">
       <Navbar />
       <main className="flex-1">
-        <Routes>
+        <Suspense
+          fallback={
+            <div className="mx-auto max-w-6xl px-4 py-10">
+              <LoadingSkeleton variant="list" count={4} />
+            </div>
+          }
+        >
+          <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/marketplace" element={<MarketplacePage />} />
           <Route path="/foods/:id" element={<FoodDetailsPage />} />
@@ -90,7 +99,8 @@ export default function App() {
           />
 
           <Route path="*" element={<NotFoundPage />} />
-        </Routes>
+          </Routes>
+        </Suspense>
       </main>
       <div className="pb-14 md:pb-0">
         <Footer />

@@ -6,12 +6,14 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   Edit3,
   HeartHandshake,
   Package,
   Plus,
   QrCode,
   Search,
+  TimerReset,
   Trash2,
   UtensilsCrossed,
 } from 'lucide-react';
@@ -111,6 +113,7 @@ export default function RestaurantDashboard() {
   );
   const [donationError, setDonationError] = useState<string | null>(null);
   const [isCreatingDonation, setIsCreatingDonation] = useState(false);
+  const [isBulkExtending, setIsBulkExtending] = useState(false);
 
   const loadAll = useCallback(async () => {
     setIsLoading(true);
@@ -349,6 +352,91 @@ export default function RestaurantDashboard() {
   );
 
   const donatableFoods = foods.filter((f) => f.quantity > 0);
+
+  const handleBulkExtendClosing = async () => {
+    if (!isVerified || isBulkExtending || donatableFoods.length === 0) return;
+    setIsBulkExtending(true);
+    try {
+      await Promise.all(
+        donatableFoods.map((food) => {
+          const baseMs = Math.max(Date.now(), new Date(food.closingTime).getTime());
+          const extendedIso = new Date(baseMs + 30 * 60 * 1000).toISOString();
+          return updateRestaurantFood(food.id, {
+            name: food.name,
+            category: food.category,
+            description: food.description,
+            originalPrice: food.originalPrice,
+            minPrice: food.minPrice,
+            quantity: food.quantity,
+            closingTime: extendedIso,
+            area: food.area,
+            imageUrl: food.imageUrl,
+          });
+        })
+      );
+      toast.success(
+        isBn
+          ? `${formatDigits(donatableFoods.length, lang)}টি সক্রিয় খাবারের সময় +৩০ মিনিট বাড়ানো হয়েছে!`
+          : `Extended closing time by +30 min for ${String(donatableFoods.length)} active meals!`
+      );
+      await loadAll();
+    } catch (err) {
+      toast.error(err instanceof ApiServiceError ? err.message : 'Unable to extend closing times.');
+    } finally {
+      setIsBulkExtending(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const escapeCell = (val: string | number) => `"${String(val).replace(/"/g, '""')}"`;
+    const rows: string[] = [
+      ['Type', 'Item', 'Category', 'Area', 'Quantity', 'Price_BDT', 'Status', 'Timestamp']
+        .map(escapeCell)
+        .join(','),
+    ];
+    for (const f of foods) {
+      rows.push(
+        [
+          'Listing',
+          f.name,
+          f.category,
+          f.area,
+          f.quantity,
+          f.currentPrice,
+          f.quantity > 0 ? 'ACTIVE' : 'SOLD_OUT',
+          f.closingTime,
+        ]
+          .map(escapeCell)
+          .join(',')
+      );
+    }
+    for (const o of orders) {
+      rows.push(
+        ['Order', o.foodName, '-', o.area, o.quantity, o.totalPrice, o.status, o.createdAt]
+          .map(escapeCell)
+          .join(',')
+      );
+    }
+    for (const d of donations) {
+      rows.push(
+        ['Donation', d.foodName, '-', d.area, d.quantity, 0, d.status, d.createdAt]
+          .map(escapeCell)
+          .join(',')
+      );
+    }
+
+    const csvBlob = new Blob([`\uFEFF${rows.join('\n')}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(csvBlob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ecobite-restaurant-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success(isBn ? 'CSV রিপোর্ট ডাউনলোড হয়েছে।' : 'CSV report downloaded.');
+  };
+
   const filteredFoods = listingSearch.trim()
     ? foods.filter(
         (f) =>
@@ -397,6 +485,33 @@ export default function RestaurantDashboard() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-dark-text transition hover:bg-soft-bg sm:text-sm"
+          >
+            <Download className="h-4 w-4 text-primary-green" aria-hidden="true" />
+            <span>{isBn ? 'CSV ডাউনলোড' : 'Export CSV'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={!isVerified || donatableFoods.length === 0 || isBulkExtending}
+            onClick={() => {
+              void handleBulkExtendClosing();
+            }}
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-fresh-green/40 bg-fresh-green/10 px-3.5 py-2 text-xs font-semibold text-primary-green transition hover:bg-fresh-green/20 disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+          >
+            <TimerReset className="h-4 w-4" aria-hidden="true" />
+            <span>
+              {isBulkExtending
+                ? isBn
+                  ? 'বাড়ানো হচ্ছে...'
+                  : 'Extending...'
+                : isBn
+                  ? 'সময় +৩০ মি. বাড়ান'
+                  : 'Extend All +30m'}
+            </span>
+          </button>
           <button
             type="button"
             disabled={!isVerified || donatableFoods.length === 0}

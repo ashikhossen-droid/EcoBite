@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useFavorites } from '../context/FavoritesContext';
 import { useLanguage } from '../context/LanguageContext';
-import { getFoodDetailsExtras, getFoodTitle } from '../utils/dishLocalization';
+import { getFoodDetailsExtras, getFoodTitle, translateDietaryTag } from '../utils/dishLocalization';
 import { formatBDT, formatDhakaTime } from '../utils/format';
 import { formatDigits, translateArea, translateCategory } from '../utils/i18n';
 import { getNextPriceDrop } from '../utils/pricing';
@@ -204,6 +204,20 @@ export function FoodCard({ food, nowMs, to }: FoodCardProps) {
               <MapPin className="h-4 w-4 shrink-0 text-dark-text/55" aria-hidden="true" />
               <span className="truncate">{translateArea(food.area, lang)}</span>
             </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded-full bg-fresh-green/10 px-2 py-0.5 text-[10px] font-semibold text-primary-green">
+              {isBn ? 'সদ্য প্রস্তুত' : 'Freshly made'}
+            </span>
+            {extras.dietaryTags.slice(0, 2).map((tag) => (
+              <span
+                key={tag}
+                className="rounded-full border border-slate-200 bg-soft-bg px-2 py-0.5 text-[10px] font-semibold text-dark-text/80"
+              >
+                {translateDietaryTag(tag, lang)}
+              </span>
+            ))}
           </div>
 
           {nextDrop && nextDropMin <= 90 && (

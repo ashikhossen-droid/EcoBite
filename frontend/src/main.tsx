@@ -7,6 +7,8 @@ import { AuthProvider } from './context/AuthContext';
 import { FavoritesProvider } from './context/FavoritesContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { NotificationsProvider } from './context/NotificationsContext';
+import { ReviewsProvider } from './context/ReviewsContext';
+import { ThemeProvider } from './context/ThemeContext';
 import App from './App';
 import './index.css';
 
@@ -26,18 +28,22 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 createRoot(rootEl).render(
   <StrictMode>
     <ErrorBoundary>
-      <LanguageProvider>
-        <FavoritesProvider>
-          <NotificationsProvider>
-            <BrowserRouter>
-              <AuthProvider>
-                <App />
-                <Toaster position="top-right" containerStyle={{ top: 72 }} />
-              </AuthProvider>
-            </BrowserRouter>
-          </NotificationsProvider>
-        </FavoritesProvider>
-      </LanguageProvider>
+      <ThemeProvider>
+        <LanguageProvider>
+          <FavoritesProvider>
+            <NotificationsProvider>
+              <ReviewsProvider>
+                <BrowserRouter>
+                  <AuthProvider>
+                    <App />
+                    <Toaster position="top-right" containerStyle={{ top: 72 }} />
+                  </AuthProvider>
+                </BrowserRouter>
+              </ReviewsProvider>
+            </NotificationsProvider>
+          </FavoritesProvider>
+        </LanguageProvider>
+      </ThemeProvider>
     </ErrorBoundary>
   </StrictMode>
 );

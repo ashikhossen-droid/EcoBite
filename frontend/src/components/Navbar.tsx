@@ -1,10 +1,23 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Globe, Heart, LayoutDashboard, Leaf, LogOut, Menu, RotateCcw, X } from 'lucide-react';
+import {
+  Globe,
+  Heart,
+  LayoutDashboard,
+  Leaf,
+  LogOut,
+  Menu,
+  Moon,
+  RotateCcw,
+  Sparkles,
+  Sun,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useFavorites } from '../context/FavoritesContext';
 import { useLanguage } from '../context/LanguageContext';
+import { useTheme } from '../context/ThemeContext';
 import { isMockMode, resetDemoData } from '../services/auth';
 import { formatDigits, translateRole } from '../utils/i18n';
 import { getDashboardPathForRole } from '../utils/roles';
@@ -15,6 +28,7 @@ export function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
   const { favoriteIds } = useFavorites();
   const { lang, isBn, setLang } = useLanguage();
+  const { theme, cycleTheme } = useTheme();
   const navigate = useNavigate();
   const mockEnabled = isMockMode();
 
@@ -47,6 +61,37 @@ export function Navbar() {
     toast.success(isBn ? 'ডেমো ডেটা রিসেট হয়েছে।' : 'Demo data reset to defaults.');
     navigate('/');
   };
+
+  const themeLabel =
+    theme === 'light'
+      ? isBn
+        ? 'থিম: হালকা (বদলান)'
+        : 'Theme: Light (Switch)'
+      : theme === 'cream'
+        ? isBn
+          ? 'থিম: ওয়ার্ম ক্রিম (বদলান)'
+          : 'Theme: Warm Cream (Switch)'
+        : isBn
+          ? 'থিম: ডার্ক মোড (বদলান)'
+          : 'Theme: Evening Dark (Switch)';
+
+  const themeSwitcher = (
+    <button
+      type="button"
+      onClick={cycleTheme}
+      aria-label={themeLabel}
+      title={themeLabel}
+      className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-dark-text transition hover:border-fresh-green hover:text-primary-green"
+    >
+      {theme === 'dark' ? (
+        <Moon className="h-4 w-4 text-discount-gold" aria-hidden="true" />
+      ) : theme === 'cream' ? (
+        <Sparkles className="h-4 w-4 text-fresh-green" aria-hidden="true" />
+      ) : (
+        <Sun className="h-4 w-4" aria-hidden="true" />
+      )}
+    </button>
+  );
 
   const langSwitcher = (
     <div
@@ -115,6 +160,7 @@ export function Navbar() {
         </nav>
 
         <div className="hidden items-center gap-1.5 lg:flex">
+          {themeSwitcher}
           <NotificationBell />
           <Link
             to="/marketplace?fav=1"
@@ -181,8 +227,19 @@ export function Navbar() {
 
         {/* Mobile / Tablet controls */}
         <div className="flex items-center gap-1.5 lg:hidden">
+          {themeSwitcher}
           <NotificationBell />
-          {langSwitcher}
+          <div className="hidden sm:block">{langSwitcher}</div>
+          <button
+            type="button"
+            onClick={() => {
+              setLang(lang === 'en' ? 'bn' : 'en');
+            }}
+            aria-label={isBn ? 'Switch to English' : 'বাংলায় দেখুন'}
+            className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 bg-soft-bg px-2.5 text-xs font-bold text-primary-green sm:hidden"
+          >
+            {lang === 'en' ? 'বাংলা' : 'EN'}
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -190,7 +247,7 @@ export function Navbar() {
             }}
             aria-expanded={mobileOpen}
             aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-dark-text"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-dark-text"
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>

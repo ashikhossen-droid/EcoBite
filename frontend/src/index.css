@@ -71,3 +71,78 @@
 .font-display-serif {
   font-family: "Noto Serif Bengali", "Playfair Display", Georgia, "Nirmala UI", serif;
 }
+
+/* Theme Modes: Light (default), Warm Organic Cream, Evening Dark */
+html[data-theme="cream"] {
+  --color-soft-bg: #FAF6EC;
+}
+
+html[data-theme="cream"] body {
+  background-color: #FAF6EC;
+}
+
+html[data-theme="dark"] {
+  --color-soft-bg: #0D1713;
+  --color-dark-text: #E6F0EB;
+  color-scheme: dark;
+}
+
+html[data-theme="dark"] body {
+  background-color: #0D1713;
+  color: #E6F0EB;
+}
+
+html[data-theme="dark"] .bg-white,
+html[data-theme="dark"] .bg-white\/95,
+html[data-theme="dark"] .bg-white\/90 {
+  background-color: #16241E !important;
+  color: #E6F0EB;
+}
+
+html[data-theme="dark"] .bg-soft-bg,
+html[data-theme="dark"] .bg-soft-bg\/60,
+html[data-theme="dark"] .bg-soft-bg\/70 {
+  background-color: #1D2E27 !important;
+}
+
+html[data-theme="dark"] .border-slate-200,
+html[data-theme="dark"] .border-slate-200\/80,
+html[data-theme="dark"] .border-slate-200\/85,
+html[data-theme="dark"] .border-slate-200\/90,
+html[data-theme="dark"] .border-slate-100 {
+  border-color: #2A3F36 !important;
+}
+
+html[data-theme="dark"] .text-primary-green {
+  color: #4ADE80;
+}
+
+html[data-theme="dark"] .bg-primary-green,
+html[data-theme="dark"] .bg-primary-green .text-primary-green {
+  background-color: #123C2B;
+}
+
+html[data-theme="dark"] .bg-discount-gold {
+  color: #123C2B !important;
+}
+
+html[data-theme="dark"] .bg-primary-green .text-discount-gold {
+  color: #F2AE38;
+}
+
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  background-color: #101D18;
+  color: #E6F0EB;
+  border-color: #2F473D;
+}
+
+@media print {
+  header,
+  footer,
+  nav,
+  .print\:hidden {
+    display: none !important;
+  }
+}

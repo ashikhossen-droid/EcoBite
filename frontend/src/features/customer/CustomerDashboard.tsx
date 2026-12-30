@@ -1,10 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Award, Check, Copy, Heart, Leaf, MapPin, QrCode, ShoppingBag, Store, XCircle } from 'lucide-react';
+import {
+  Award,
+  Check,
+  Copy,
+  Heart,
+  Leaf,
+  MapPin,
+  MessageSquarePlus,
+  Printer,
+  QrCode,
+  Share2,
+  ShoppingBag,
+  Star,
+  Store,
+  XCircle,
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useFavorites } from '../../context/FavoritesContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useReviews } from '../../context/ReviewsContext';
 import { useNow } from '../../hooks/useNow';
 import { ApiServiceError } from '../../services/api';
 import { getFoods } from '../../services/foods';
@@ -26,6 +42,7 @@ import { StatusBadge } from '../../components/StatusBadge';
 export default function CustomerDashboard() {
   const { user } = useAuth();
   const { favoriteIds } = useFavorites();
+  const { hasReviewed, submitReview } = useReviews();
   const { lang, isBn } = useLanguage();
   const navigate = useNavigate();
   const nowMs = useNow(1000);
@@ -38,6 +55,9 @@ export default function CustomerDashboard() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<Order | null>(null);
   const [pickupPassOrder, setPickupPassOrder] = useState<Order | null>(null);
+  const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
   const [isCancelling, setIsCancelling] = useState(false);
 
   const loadOrders = useCallback(async () => {
@@ -95,6 +115,52 @@ export default function CustomerDashboard() {
           : 'Unable to copy automatically. Please show the code directly.'
       );
     }
+  };
+
+  const handleSharePass = async (order: Order) => {
+    const foodLabel = getFoodTitle({ id: order.foodId, name: order.foodName }, lang);
+    const shareText = isBn
+      ? `EcoBite পিকআপ পাস\nখাবার: ${foodLabel} × ${formatDigits(order.quantity, lang)}\nরেস্তোরাঁ: ${order.restaurantName} (${order.restaurantAddress})\nপিকআপ কোড: ${order.pickupCode ?? '—'}\nনগদ পরিশোধ: ${formatBDT(order.totalPrice, lang)}\nশেষ সময়: ${formatDhakaDateTime(order.closingTime, lang)}`
+      : `EcoBite Pickup Pass\nMeal: ${foodLabel} × ${String(order.quantity)}\nRestaurant: ${order.restaurantName} (${order.restaurantAddress})\nPickup Code: ${order.pickupCode ?? '—'}\nCash Due: ${formatBDT(order.totalPrice, lang)}\nPickup Before: ${formatDhakaDateTime(order.closingTime, lang)}`;
+
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share({
+          title: isBn ? 'EcoBite পিকআপ পাস' : 'EcoBite Pickup Pass',
+          text: shareText,
+        });
+        return;
+      }
+      await navigator.clipboard.writeText(shareText);
+      toast.success(
+        isBn
+          ? 'পিকআপ পাসের তথ্য কপি হয়েছে—এখন যেকোনো জায়গায় শেয়ার করুন!'
+          : 'Pickup pass summary copied to clipboard!'
+      );
+    } catch {
+      toast.error(isBn ? 'শেয়ার করা যায়নি।' : 'Unable to share pass.');
+    }
+  };
+
+  const handleSubmitReview = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reviewOrder || !reviewComment.trim()) return;
+    submitReview({
+      targetId: reviewOrder.id,
+      kind: 'customer',
+      authorName: user?.name ?? (isBn ? 'EcoBite ক্রেতা' : 'EcoBite Customer'),
+      area: reviewOrder.area,
+      rating: reviewRating,
+      comment: reviewComment.trim(),
+    });
+    toast.success(
+      isBn
+        ? 'আপনার রিভিউ যুক্ত হয়েছে! হোমপেজেও এটি দেখা যাবে।'
+        : 'Review submitted! It is now live on the homepage.'
+    );
+    setReviewOrder(null);
+    setReviewComment('');
+    setReviewRating(5);
   };
 
   const handleConfirmCancel = async () => {
@@ -520,6 +586,30 @@ export default function CustomerDashboard() {
                         <span>{isBn ? 'অর্ডার বাতিল করুন' : 'Cancel Order'}</span>
                       </button>
                     )}
+
+                    {order.status === 'COMPLETED' && (
+                      <button
+                        type="button"
+                        disabled={hasReviewed(order.id)}
+                        onClick={() => {
+                          setReviewOrder(order);
+                          setReviewRating(5);
+                          setReviewComment('');
+                        }}
+                        className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg border border-fresh-green/40 bg-fresh-green/10 px-3.5 py-1.5 text-xs font-bold text-primary-green transition hover:bg-fresh-green/20 disabled:opacity-60"
+                      >
+                        <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>
+                          {hasReviewed(order.id)
+                            ? isBn
+                              ? 'রিভিউ দেওয়া হয়েছে ★'
+                              : 'Reviewed ★'
+                            : isBn
+                              ? 'রিভিউ দিন'
+                              : 'Write Review'}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </article>
@@ -605,17 +695,123 @@ export default function CustomerDashboard() {
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                void handleCopyCode(pickupPassOrder);
-              }}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-primary-green px-4 text-sm font-semibold text-white transition hover:bg-primary-green/90"
-            >
-              <Copy className="h-4 w-4" aria-hidden="true" />
-              <span>{isBn ? 'পিকআপ কোড কপি করুন' : 'Copy Pickup Code'}</span>
-            </button>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <button
+                type="button"
+                onClick={() => {
+                  void handleCopyCode(pickupPassOrder);
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-primary-green px-3 text-xs font-semibold text-white transition hover:bg-primary-green/90"
+              >
+                <Copy className="h-4 w-4" aria-hidden="true" />
+                <span>{isBn ? 'কোড কপি' : 'Copy Code'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void handleSharePass(pickupPassOrder);
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-dark-text transition hover:bg-soft-bg"
+              >
+                <Share2 className="h-4 w-4 text-fresh-green" aria-hidden="true" />
+                <span>{isBn ? 'শেয়ার করুন' : 'Share Pass'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  window.print();
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-dark-text transition hover:bg-soft-bg"
+              >
+                <Printer className="h-4 w-4 text-primary-green" aria-hidden="true" />
+                <span>{isBn ? 'রসিদ প্রিন্ট' : 'Print Receipt'}</span>
+              </button>
+            </div>
           </div>
+        )}
+      </Modal>
+
+      {/* Customer Order Review Modal */}
+      <Modal
+        isOpen={Boolean(reviewOrder)}
+        onClose={() => {
+          setReviewOrder(null);
+        }}
+        title={isBn ? 'অর্ডার অভিজ্ঞতা নিয়ে রিভিউ দিন' : 'Share Your Order Review'}
+        maxWidthClass="max-w-md"
+      >
+        {reviewOrder && (
+          <form onSubmit={handleSubmitReview} className="space-y-4">
+            <p className="text-sm text-dark-text/75">
+              <strong>
+                {getFoodTitle({ id: reviewOrder.foodId, name: reviewOrder.foodName }, lang)}
+              </strong>{' '}
+              • {reviewOrder.restaurantName}
+            </p>
+
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold text-dark-text">
+                {isBn ? 'রেটিং নির্বাচন করুন' : 'Your Rating'}
+              </span>
+              <div className="flex items-center gap-1.5">
+                {[1, 2, 3, 4, 5].map((star) => (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => {
+                      setReviewRating(star);
+                    }}
+                    aria-label={`${String(star)} stars`}
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-soft-bg text-discount-gold transition hover:border-fresh-green"
+                  >
+                    <Star
+                      className={`h-5 w-5 ${star <= reviewRating ? 'fill-current' : 'text-slate-300'}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="cust-review-text" className="mb-1 block text-xs font-semibold text-dark-text">
+                {isBn ? 'আপনার মতামত' : 'Review Comment'}
+              </label>
+              <textarea
+                id="cust-review-text"
+                required
+                rows={3}
+                value={reviewComment}
+                onChange={(e) => {
+                  setReviewComment(e.target.value);
+                }}
+                placeholder={
+                  isBn
+                    ? 'খাবারের মান ও পিকআপ অভিজ্ঞতা কেমন ছিল লিখুন...'
+                    : 'Share how fresh the meal was and how counter pickup went...'
+                }
+                className="w-full rounded-xl border border-slate-200 p-3 text-sm"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setReviewOrder(null);
+                }}
+                className="min-h-[42px] rounded-lg border border-slate-200 px-4 text-sm font-semibold text-dark-text"
+              >
+                {isBn ? 'বাতিল' : 'Cancel'}
+              </button>
+              <button
+                type="submit"
+                className="min-h-[42px] rounded-lg bg-primary-green px-5 text-sm font-semibold text-white"
+              >
+                {isBn ? 'রিভিউ প্রকাশ করুন' : 'Submit Review'}
+              </button>
+            </div>
+          </form>
         )}
       </Modal>
     </div>

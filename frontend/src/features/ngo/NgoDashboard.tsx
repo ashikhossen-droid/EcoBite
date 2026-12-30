@@ -6,12 +6,15 @@ import {
   CheckCircle2,
   HeartHandshake,
   MapPin,
+  MessageSquarePlus,
   Package,
+  Star,
   Store,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useReviews } from '../../context/ReviewsContext';
 import { useNow } from '../../hooks/useNow';
 import { ApiServiceError } from '../../services/api';
 import {
@@ -29,11 +32,13 @@ import { CountdownTimer } from '../../components/CountdownTimer';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorState } from '../../components/ErrorState';
 import { LoadingSkeleton } from '../../components/LoadingSkeleton';
+import { Modal } from '../../components/Modal';
 import { StatusBadge } from '../../components/StatusBadge';
 
 export default function NgoDashboard() {
   const { user } = useAuth();
   const { lang, isBn } = useLanguage();
+  const { hasReviewed, submitReview } = useReviews();
   const nowMs = useNow(1000);
   const isVerified = Boolean(user?.verified);
 
@@ -44,6 +49,9 @@ export default function NgoDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [receiveTarget, setReceiveTarget] = useState<Donation | null>(null);
+  const [reviewDonation, setReviewDonation] = useState<Donation | null>(null);
+  const [ngoRating, setNgoRating] = useState(5);
+  const [ngoComment, setNgoComment] = useState('');
   const [isReceiving, setIsReceiving] = useState(false);
 
   const loadAll = useCallback(async () => {
@@ -409,6 +417,30 @@ export default function NgoDashboard() {
                           <span>{isBn ? 'খাবার গ্রহণ নিশ্চিত করুন' : 'Confirm Food Received'}</span>
                         </button>
                       )}
+
+                      {don.status === 'RECEIVED' && (
+                        <button
+                          type="button"
+                          disabled={hasReviewed(don.id)}
+                          onClick={() => {
+                            setReviewDonation(don);
+                            setNgoRating(5);
+                            setNgoComment('');
+                          }}
+                          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-fresh-green/40 bg-fresh-green/10 px-3.5 py-1.5 text-xs font-bold text-primary-green transition hover:bg-fresh-green/20 disabled:opacity-60"
+                        >
+                          <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>
+                            {hasReviewed(don.id)
+                              ? isBn
+                                ? 'রিভিউ দেওয়া হয়েছে ★'
+                                : 'Reviewed ★'
+                              : isBn
+                                ? 'এনজিও রিভিউ দিন'
+                                : 'Write NGO Review'}
+                          </span>
+                        </button>
+                      )}
                     </div>
                   </article>
                 );
@@ -453,6 +485,98 @@ export default function NgoDashboard() {
         }
         confirmLabel={isBn ? 'সংগ্রহ নিশ্চিত করুন' : 'Confirm Received'}
       />
+
+      {/* NGO Donation Review Modal */}
+      <Modal
+        isOpen={Boolean(reviewDonation)}
+        onClose={() => {
+          setReviewDonation(null);
+        }}
+        title={isBn ? 'অনুদান সংগ্রহের অভিজ্ঞতা লিখুন' : 'Share NGO Collection Review'}
+        maxWidthClass="max-w-md"
+      >
+        {reviewDonation && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!ngoComment.trim()) return;
+              submitReview({
+                targetId: reviewDonation.id,
+                kind: 'ngo',
+                authorName: user?.name ?? (isBn ? 'সহযোগী এনজিও' : 'Partner NGO'),
+                area: reviewDonation.area,
+                rating: ngoRating,
+                comment: ngoComment.trim(),
+              });
+              toast.success(
+                isBn ? 'এনজিও রিভিউ প্রকাশিত হয়েছে!' : 'NGO review published!'
+              );
+              setReviewDonation(null);
+              setNgoComment('');
+            }}
+            className="space-y-4"
+          >
+            <p className="text-sm text-dark-text/75">
+              <strong>{reviewDonation.foodName}</strong> • {reviewDonation.restaurantName}
+            </p>
+            <div className="flex items-center gap-1.5">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  onClick={() => {
+                    setNgoRating(star);
+                  }}
+                  aria-label={`${String(star)} stars`}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-soft-bg text-discount-gold"
+                >
+                  <Star
+                    className={`h-5 w-5 ${star <= ngoRating ? 'fill-current' : 'text-slate-300'}`}
+                    aria-hidden="true"
+                  />
+                </button>
+              ))}
+            </div>
+            <div>
+              <label htmlFor="ngo-review-text" className="mb-1 block text-xs font-semibold text-dark-text">
+                {isBn ? 'আপনার মতামত' : 'Feedback'}
+              </label>
+              <textarea
+                id="ngo-review-text"
+                required
+                rows={3}
+                value={ngoComment}
+                onChange={(e) => {
+                  setNgoComment(e.target.value);
+                }}
+                placeholder={
+                  isBn
+                    ? 'রেস্তোরাঁর প্যাকেজিং ও সময়মতো হস্তান্তর সম্পর্কে লিখুন...'
+                    : 'Share how smoothly the kitchen handed over the donated food...'
+                }
+                className="w-full rounded-xl border border-slate-200 p-3 text-sm"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setReviewDonation(null);
+                }}
+                className="min-h-[42px] rounded-lg border border-slate-200 px-4 text-sm font-semibold text-dark-text"
+              >
+                {isBn ? 'বাতিল' : 'Cancel'}
+              </button>
+              <button
+                type="submit"
+                className="min-h-[42px] rounded-lg bg-primary-green px-5 text-sm font-semibold text-white"
+              >
+                {isBn ? 'রিভিউ প্রকাশ করুন' : 'Publish Review'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }
