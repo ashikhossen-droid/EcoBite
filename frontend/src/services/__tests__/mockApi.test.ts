@@ -167,7 +167,7 @@ describe('mockApi business rules', () => {
     ).rejects.toMatchObject({ status: 400 });
   });
 
-  it('provides 9 distinct listings with local images for every food category', async () => {
+  it('provides 9 distinct listings with local images and ranks active meals ahead of expired ones', async () => {
     const foods = await mockApi.listFoods();
     expect(foods.length).toBe(54);
     for (const category of CATEGORIES) {
@@ -175,6 +175,17 @@ describe('mockApi business rules', () => {
       expect(catItems.length).toBeGreaterThanOrEqual(8);
       for (const item of catItems) {
         expect(item.imageUrl).toMatch(/^\/images\/foods\/.+\.jpg$/);
+      }
+    }
+
+    const nowMs = Date.now();
+    let seenInactive = false;
+    for (const f of foods) {
+      const isLive = f.quantity > 0 && new Date(f.closingTime).getTime() > nowMs;
+      if (!isLive) {
+        seenInactive = true;
+      } else {
+        expect(seenInactive).toBe(false);
       }
     }
   });

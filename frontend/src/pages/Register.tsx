@@ -165,6 +165,13 @@ export default function RegisterPage() {
                 );
               })}
             </div>
+            {role === 'RESTAURANT' && (
+              <p className="mt-2.5 rounded-lg border border-fresh-green/30 bg-fresh-green/10 px-3 py-2 text-xs font-semibold text-primary-green">
+                {isBn
+                  ? '৳০ জয়েনিং ফি • ৳০ মাসিক চার্জ — সরাসরি দোকানে নগদ বিক্রয় ও এনজিও দান সুবিধা।'
+                  : '৳0 joining fee • ৳0 monthly fee — recover cash at pickup & donate safely.'}
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

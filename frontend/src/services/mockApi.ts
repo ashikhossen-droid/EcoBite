@@ -254,20 +254,23 @@ export const mockApi = {
       });
     }
 
-    switch (filters.sort) {
-      case 'lowest_price':
-        list = [...list].sort((a, b) => a.currentPrice - b.currentPrice);
-        break;
-      case 'closing_soon':
-        list = [...list].sort(
-          (a, b) => new Date(a.closingTime).getTime() - new Date(b.closingTime).getTime()
-        );
-        break;
-      case 'highest_discount':
-      default:
-        list = [...list].sort((a, b) => b.discountPercent - a.discountPercent);
-        break;
-    }
+    const isLive = (f: FoodItem) => f.quantity > 0 && new Date(f.closingTime).getTime() > nowMs;
+
+    list = [...list].sort((a, b) => {
+      const aLive = isLive(a);
+      const bLive = isLive(b);
+      if (aLive !== bLive) return aLive ? -1 : 1;
+
+      switch (filters.sort) {
+        case 'lowest_price':
+          return a.currentPrice - b.currentPrice;
+        case 'closing_soon':
+          return new Date(a.closingTime).getTime() - new Date(b.closingTime).getTime();
+        case 'highest_discount':
+        default:
+          return b.discountPercent - a.discountPercent;
+      }
+    });
 
     return list;
   },

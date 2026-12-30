@@ -68,7 +68,14 @@ export default function HomePage() {
       discountPercent: priced.actualDiscountPercent,
     };
   });
-  const bestDeals = allDeals.slice(0, 6);
+  const bestDeals = [...allDeals]
+    .sort((a, b) => {
+      const aLive = a.quantity > 0 && new Date(a.closingTime).getTime() > nowMs;
+      const bLive = b.quantity > 0 && new Date(b.closingTime).getTime() > nowMs;
+      if (aLive !== bLive) return aLive ? -1 : 1;
+      return b.discountPercent - a.discountPercent;
+    })
+    .slice(0, 6);
   const endingSoonDeals = [...allDeals]
     .filter((item) => item.quantity > 0 && new Date(item.closingTime).getTime() > nowMs)
     .sort((a, b) => new Date(a.closingTime).getTime() - new Date(b.closingTime).getTime())

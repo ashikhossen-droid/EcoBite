@@ -14,7 +14,7 @@ export function DiscountBadge({ discountPercent, className = '' }: DiscountBadge
 
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full bg-discount-gold px-2.5 py-1 text-xs font-bold text-dark-text shadow-xs transition-transform duration-300 motion-safe:animate-[pulse_3s_ease-in-out_infinite] ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-discount-gold px-2.5 py-1 text-xs font-bold text-primary-green shadow-sm ${className}`}
     >
       <Tag className="h-3 w-3 shrink-0" aria-hidden="true" />
       <span>{isBn ? `${formatDigits(rounded, lang)}% ছাড়` : `${String(rounded)}% OFF`}</span>

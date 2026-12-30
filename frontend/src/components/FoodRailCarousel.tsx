@@ -78,7 +78,7 @@ export function FoodRailCarousel({ foods, nowMs }: FoodRailCarouselProps) {
 
       <div
         ref={railRef}
-        className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2"
+        className="scrollbar-none -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2"
       >
         {foods.map((food) => {
           const priced = calculateDynamicPrice(

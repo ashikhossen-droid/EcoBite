@@ -159,13 +159,13 @@ export function HeroCarousel() {
       aria-roledescription="carousel"
       aria-label={isBn ? 'বিশেষ অফার ক্যারোজেল' : 'Featured deals carousel'}
     >
-      <div className="relative h-[320px] w-full sm:h-[380px] lg:h-[420px]">
+      <div className="relative h-[290px] w-full sm:h-[340px] lg:h-[380px]">
         <img
           src={current.imageUrl}
           alt={isBn ? current.titleBn : current.titleEn}
           className="h-full w-full object-cover transition duration-500"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/55 to-black/15" />
 
         {/* Top Row: Discount Pill + Area & Play/Pause */}
         <div className="absolute inset-x-3.5 top-3.5 flex items-center justify-between gap-2 sm:inset-x-6 sm:top-4">

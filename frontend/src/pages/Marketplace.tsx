@@ -136,15 +136,21 @@ export default function MarketplacePage() {
       });
     }
 
-    if (sort === 'lowest_price') {
-      return [...base].sort((a, b) => a.currentPrice - b.currentPrice);
-    }
-    if (sort === 'closing_soon') {
-      return [...base].sort(
-        (a, b) => new Date(a.closingTime).getTime() - new Date(b.closingTime).getTime()
-      );
-    }
-    return [...base].sort((a, b) => b.discountPercent - a.discountPercent);
+    const isLive = (f: FoodItem) => f.quantity > 0 && new Date(f.closingTime).getTime() > nowMs;
+
+    return [...base].sort((a, b) => {
+      const aLive = isLive(a);
+      const bLive = isLive(b);
+      if (aLive !== bLive) return aLive ? -1 : 1;
+
+      if (sort === 'lowest_price') {
+        return a.currentPrice - b.currentPrice;
+      }
+      if (sort === 'closing_soon') {
+        return new Date(a.closingTime).getTime() - new Date(b.closingTime).getTime();
+      }
+      return b.discountPercent - a.discountPercent;
+    });
   }, [dayFilter, dietFilter, foods, isFavorite, mockEnabled, nowMs, onlyFavorites, onlySurprise, sort, validMaxPrice]);
 
   const totalPages = Math.max(1, Math.ceil(displayedFoods.length / ITEMS_PER_PAGE));
@@ -187,9 +193,13 @@ export default function MarketplacePage() {
             {isBn ? 'উদ্বৃত্ত খাবারের মার্কেটপ্লেস' : 'Surplus Food Marketplace'}
           </h1>
           <p className="text-sm text-dark-text/70">
-            {isBn
-              ? `মোট ${formatDigits(displayedFoods.length, lang)}টি খাবার পাওয়া গেছে`
-              : `${String(displayedFoods.length)} listing${displayedFoods.length === 1 ? '' : 's'} matching your filters`}
+            {isLoading
+              ? isBn
+                ? 'লাইভ খাবার লোড হচ্ছে...'
+                : 'Loading surplus meals...'
+              : isBn
+                ? `মোট ${formatDigits(displayedFoods.length, lang)}টি খাবার পাওয়া গেছে`
+                : `${String(displayedFoods.length)} listing${displayedFoods.length === 1 ? '' : 's'} matching your filters`}
           </p>
         </div>
 
@@ -222,191 +232,195 @@ export default function MarketplacePage() {
         </form>
       </div>
 
-      {/* Popular Keyword + Quick Filter Chips */}
-      <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-dark-text/60">
-            {isBn ? 'জনপ্রিয় খোঁজ:' : 'Popular:'}
-          </span>
-          {POPULAR_SEARCH_CHIPS.map((chip) => {
-            const active = search.toLowerCase() === chip.query.toLowerCase();
-            return (
-              <button
-                key={chip.query}
-                type="button"
-                onClick={() => {
-                  updateParams({ search: active ? null : chip.query });
-                }}
-                className={`min-h-[30px] rounded-full border px-3 text-xs font-semibold transition ${
-                  active
-                    ? 'border-primary-green bg-fresh-green/15 text-primary-green'
-                    : 'border-slate-200 bg-white text-dark-text/80 hover:border-fresh-green'
-                }`}
-              >
-                {isBn ? chip.labelBn : chip.labelEn}
-              </button>
-            );
-          })}
+      {/* Popular Keyword + Quick Filter Chips (Single-row scroll on mobile so cards sit above fold) */}
+      <div className="space-y-2">
+        <div className="flex items-center gap-2">
+          <div className="scrollbar-none flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible">
+            <span className="shrink-0 text-xs font-semibold text-dark-text/60">
+              {isBn ? 'দ্রুত খুঁজুন:' : 'Quick:'}
+            </span>
+            {POPULAR_SEARCH_CHIPS.map((chip) => {
+              const active = search.toLowerCase() === chip.query.toLowerCase();
+              return (
+                <button
+                  key={chip.query}
+                  type="button"
+                  onClick={() => {
+                    updateParams({ search: active ? null : chip.query });
+                  }}
+                  className={`min-h-[32px] shrink-0 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition ${
+                    active
+                      ? 'border-primary-green bg-fresh-green/15 text-primary-green'
+                      : 'border-slate-200 bg-white text-dark-text/80 hover:border-fresh-green'
+                  }`}
+                >
+                  {isBn ? chip.labelBn : chip.labelEn}
+                </button>
+              );
+            })}
 
-          <button
-            type="button"
-            onClick={() => {
-              updateParams({ surprise: onlySurprise ? null : '1' });
-            }}
-            className={`inline-flex min-h-[30px] items-center gap-1 rounded-full border px-3 text-xs font-semibold transition ${
-              onlySurprise
-                ? 'border-primary-green bg-primary-green text-white'
-                : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
-            }`}
-          >
-            <Sparkles className="h-3 w-3" aria-hidden="true" />
-            {isBn ? 'সারপ্রাইজ বক্স' : 'Surprise Box'}
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                updateParams({ surprise: onlySurprise ? null : '1' });
+              }}
+              className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition ${
+                onlySurprise
+                  ? 'border-primary-green bg-primary-green text-white'
+                  : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
+              }`}
+            >
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              {isBn ? 'সারপ্রাইজ বক্স' : 'Surprise Box'}
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              updateParams({ fav: onlyFavorites ? null : '1' });
-            }}
-            className={`inline-flex min-h-[30px] items-center gap-1 rounded-full border px-3 text-xs font-semibold transition ${
-              onlyFavorites
-                ? 'border-red-500 bg-red-500 text-white'
-                : 'border-slate-200 bg-white text-dark-text hover:border-red-300'
-            }`}
-          >
-            <Heart className={`h-3 w-3 ${onlyFavorites ? 'fill-current' : ''}`} aria-hidden="true" />
-            {isBn
-              ? `পছন্দের (${formatDigits(favoriteIds.length, lang)})`
-              : `Favorites (${String(favoriteIds.length)})`}
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                updateParams({ fav: onlyFavorites ? null : '1' });
+              }}
+              className={`inline-flex min-h-[32px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition ${
+                onlyFavorites
+                  ? 'border-red-500 bg-red-500 text-white'
+                  : 'border-slate-200 bg-white text-dark-text hover:border-red-300'
+              }`}
+            >
+              <Heart className={`h-3 w-3 ${onlyFavorites ? 'fill-current' : ''}`} aria-hidden="true" />
+              {isBn
+                ? `পছন্দের (${formatDigits(favoriteIds.length, lang)})`
+                : `Favorites (${String(favoriteIds.length)})`}
+            </button>
 
-          {[100, 150, 200].map((cap) => {
-            const active = validMaxPrice === cap;
-            return (
-              <button
-                key={cap}
-                type="button"
-                onClick={() => {
-                  updateParams({ maxPrice: active ? null : String(cap) });
-                }}
-                aria-pressed={active}
-                className={`min-h-[30px] rounded-full border px-3 text-xs font-semibold transition ${
-                  active
-                    ? 'border-primary-green bg-primary-green text-white shadow-xs'
-                    : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
-                }`}
-              >
-                {isBn ? `৳${formatDigits(cap, lang)}-এর নিচে` : `Under ৳${String(cap)}`}
-              </button>
-            );
-          })}
+            {[100, 150, 200].map((cap) => {
+              const active = validMaxPrice === cap;
+              return (
+                <button
+                  key={cap}
+                  type="button"
+                  onClick={() => {
+                    updateParams({ maxPrice: active ? null : String(cap) });
+                  }}
+                  aria-pressed={active}
+                  className={`min-h-[32px] shrink-0 whitespace-nowrap rounded-full border px-3 text-[13px] font-semibold transition ${
+                    active
+                      ? 'border-primary-green bg-primary-green text-white shadow-xs'
+                      : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
+                  }`}
+                >
+                  {isBn ? `৳${formatDigits(cap, lang)}-এর নিচে` : `Under ৳${String(cap)}`}
+                </button>
+              );
+            })}
 
-          {(['halal', 'veg', 'spicy'] as const).map((tag) => {
-            const active = dietFilter === tag;
-            return (
-              <button
-                key={tag}
-                type="button"
-                onClick={() => {
-                  updateParams({ diet: active ? null : tag });
-                }}
-                aria-pressed={active}
-                className={`min-h-[30px] rounded-full border px-3 text-xs font-semibold transition ${
-                  active
-                    ? 'border-fresh-green bg-fresh-green text-white shadow-xs'
-                    : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
-                }`}
-              >
-                {tag === 'halal' && isBn
-                  ? 'শুধু হালাল'
-                  : tag === 'veg' && isBn
-                    ? 'শুধু নিরামিষ'
-                    : translateDietaryTag(tag, lang)}
-              </button>
-            );
-          })}
+            {(['halal', 'veg', 'spicy'] as const).map((tag) => {
+              const active = dietFilter === tag;
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => {
+                    updateParams({ diet: active ? null : tag });
+                  }}
+                  aria-pressed={active}
+                  className={`min-h-[32px] shrink-0 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition ${
+                    active
+                      ? 'border-fresh-green bg-fresh-green text-white shadow-xs'
+                      : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
+                  }`}
+                >
+                  {tag === 'halal' && isBn
+                    ? 'শুধু হালাল'
+                    : tag === 'veg' && isBn
+                      ? 'শুধু নিরামিষ'
+                      : translateDietaryTag(tag, lang)}
+                </button>
+              );
+            })}
 
-          {(['today', 'tomorrow'] as const).map((windowKey) => {
-            const active = dayFilter === windowKey;
-            return (
-              <button
-                key={windowKey}
-                type="button"
-                onClick={() => {
-                  updateParams({ day: active ? null : windowKey });
-                }}
-                aria-pressed={active}
-                className={`min-h-[30px] rounded-full border px-3 text-xs font-semibold transition ${
-                  active
-                    ? 'border-primary-green bg-primary-green text-white shadow-xs'
-                    : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
-                }`}
-              >
-                {windowKey === 'today'
-                  ? isBn
-                    ? 'আজকের পিকআপ'
-                    : 'Pickup Today'
-                  : isBn
-                    ? 'আগামীকাল পিকআপ'
-                    : 'Pickup Tomorrow'}
-              </button>
-            );
-          })}
+            {(['today', 'tomorrow'] as const).map((windowKey) => {
+              const active = dayFilter === windowKey;
+              return (
+                <button
+                  key={windowKey}
+                  type="button"
+                  onClick={() => {
+                    updateParams({ day: active ? null : windowKey });
+                  }}
+                  aria-pressed={active}
+                  className={`min-h-[32px] shrink-0 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition ${
+                    active
+                      ? 'border-primary-green bg-primary-green text-white shadow-xs'
+                      : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
+                  }`}
+                >
+                  {windowKey === 'today'
+                    ? isBn
+                      ? 'আজকের পিকআপ'
+                      : 'Pickup Today'
+                    : isBn
+                      ? 'আগামীকাল পিকআপ'
+                      : 'Pickup Tomorrow'}
+                </button>
+              );
+            })}
+          </div>
 
           <button
             type="button"
             onClick={() => {
               setFiltersOpenMobile((prev) => !prev);
             }}
-            className="ml-auto inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-dark-text sm:hidden"
+            className="inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-dark-text sm:hidden"
           >
             <SlidersHorizontal className="h-3.5 w-3.5 text-primary-green" aria-hidden="true" />
             {filtersOpenMobile
               ? isBn
-                ? 'ফিল্টার লুকান'
-                : 'Hide Filters'
+                ? 'লুকান'
+                : 'Hide'
               : isBn
                 ? 'ফিল্টার'
                 : 'Filters'}
           </button>
         </div>
 
-        {/* Quick Category Chips */}
-        <div aria-label="Quick category filter" className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            updateParams({ category: null });
-          }}
-          className={`min-h-[36px] rounded-full border px-3.5 text-xs font-semibold transition ${
-            category === 'All Categories'
-              ? 'border-primary-green bg-primary-green text-white'
-              : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
-          }`}
+        {/* Quick Category Chips (Single-row horizontal rail on mobile) */}
+        <div
+          aria-label="Quick category filter"
+          className="scrollbar-none flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible"
         >
-          {translateCategory('All Categories', lang)}
-        </button>
-        {CATEGORIES.map((cat) => {
-          const active = category === cat;
-          return (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => {
-                updateParams({ category: active ? null : cat });
-              }}
-              className={`min-h-[36px] rounded-full border px-3.5 text-xs font-semibold transition ${
-                active
-                  ? 'border-primary-green bg-primary-green text-white'
-                  : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
-              }`}
-            >
-              {translateCategory(cat, lang)}
-            </button>
-          );
-        })}
-      </div>
-
+          <button
+            type="button"
+            onClick={() => {
+              updateParams({ category: null });
+            }}
+            className={`min-h-[34px] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold transition ${
+              category === 'All Categories'
+                ? 'border-primary-green bg-primary-green text-white'
+                : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
+            }`}
+          >
+            {translateCategory('All Categories', lang)}
+          </button>
+          {CATEGORIES.map((cat) => {
+            const active = category === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => {
+                  updateParams({ category: active ? null : cat });
+                }}
+                className={`min-h-[34px] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold transition ${
+                  active
+                    ? 'border-primary-green bg-primary-green text-white'
+                    : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
+                }`}
+              >
+                {translateCategory(cat, lang)}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Filter Bar */}

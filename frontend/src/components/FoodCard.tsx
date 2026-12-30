@@ -207,13 +207,10 @@ export function FoodCard({ food, nowMs, to }: FoodCardProps) {
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="rounded-full bg-fresh-green/10 px-2 py-0.5 text-[10px] font-semibold text-primary-green">
-              {isBn ? 'সদ্য প্রস্তুত' : 'Freshly made'}
-            </span>
             {extras.dietaryTags.slice(0, 2).map((tag) => (
               <span
                 key={tag}
-                className="rounded-full border border-slate-200 bg-soft-bg px-2 py-0.5 text-[10px] font-semibold text-dark-text/80"
+                className="rounded-full border border-slate-200 bg-soft-bg px-2 py-0.5 text-[10px] font-semibold text-dark-text/85"
               >
                 {translateDietaryTag(tag, lang)}
               </span>
@@ -238,7 +235,7 @@ export function FoodCard({ food, nowMs, to }: FoodCardProps) {
                   {formatBDT(food.currentPrice, lang)}
                 </span>
                 {savings > 0 && (
-                  <span className="text-sm text-dark-text/50 line-through">
+                  <span className="text-sm font-medium text-dark-text/65 line-through">
                     {formatBDT(food.originalPrice, lang)}
                   </span>
                 )}

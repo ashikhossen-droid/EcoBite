@@ -60,7 +60,7 @@ export function PartnerStrip({ foods }: PartnerStripProps) {
         </div>
       </div>
 
-      <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2">
+      <div className="scrollbar-none -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2">
         {partners.map((partner) => (
           <Link
             key={partner.restaurantId}

@@ -76,10 +76,13 @@ export default function AboutPage() {
         </p>
       </section>
 
-      {/* Community Impact Bento Grid (Moved cleanly from Home Footer area) */}
+      {/* Community Impact Bento Grid */}
       <section className="rounded-3xl bg-primary-green p-6 text-white shadow-sm sm:p-8">
         <div className="mb-6">
-          <p className="text-sm text-white/85">
+          <h2 className="text-2xl font-bold">
+            {isBn ? 'আমাদের সম্মিলিত প্রভাব' : 'Our Collective Impact'}
+          </h2>
+          <p className="mt-1 text-sm text-white/85">
             {isBn
               ? 'প্রতিটি রিজার্ভ করা খাবার এবং এনজিও অনুদান খাদ্য অপচয় কমাতে সাহায্য করে।'
               : 'Every reserved meal and NGO donation keeps fresh food out of landfills.'}
@@ -140,6 +143,11 @@ export default function AboutPage() {
                 <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/15">
                   <div className="h-full w-4/5 rounded-full bg-discount-gold" />
                 </div>
+                <p className="text-[11px] font-medium text-white/75">
+                  {isBn
+                    ? `বার্ষিক লক্ষ্যমাত্রা: ${formatDigits('2,000', lang)} খাবার উদ্ধার`
+                    : 'Annual Community Goal: 2,000 meals rescued'}
+                </p>
               </div>
             </div>
 
@@ -238,8 +246,8 @@ export default function AboutPage() {
             </div>
             <p className="text-sm leading-relaxed text-dark-text/75">
               {isBn
-                ? 'রেস্তোরাঁগুলো অবিক্রীত খাবার নিজেদের এলাকার যাচাইকৃত এনজিওতে নিরাপদ খাওয়ার শেষ সময় (safe_until) উল্লেখ করে সরাসরি দান করতে পারে।'
-                : 'Restaurants can donate remaining portions directly to verified NGOs operating in the same Dhaka neighborhood, complete with a food-safety deadline (safe_until).'}
+                ? 'রেস্তোরাঁগুলো অবিক্রীত খাবার নিজেদের এলাকার যাচাইকৃত এনজিওতে নিরাপদ খাওয়ার শেষ সময় উল্লেখ করে সরাসরি দান করতে পারে।'
+                : 'Restaurants can donate remaining portions directly to verified NGOs operating in the same Dhaka neighborhood, complete with a strict food-safety deadline.'}
             </p>
             <div className="space-y-2 rounded-xl bg-soft-bg p-4 text-sm text-dark-text/80">
               <p className="flex items-center gap-2 font-semibold text-primary-green">
@@ -268,6 +276,76 @@ export default function AboutPage() {
             >
               {isBn ? 'EcoBite-এ যুক্ত হোন' : 'Partner With EcoBite'}
             </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Partner Zero-Fee ROI Proof + How Food Gets Rescued Stories */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="space-y-4 rounded-2xl border border-fresh-green/25 bg-soft-bg p-6 lg:col-span-5">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-bold text-primary-green shadow-xs">
+            <Store className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
+            {isBn ? 'পার্টনার রেস্তোরাঁর সুবিধা' : 'Zero-Risk Partner Terms'}
+          </span>
+          <h2 className="text-xl font-bold text-dark-text">
+            {isBn ? 'শূন্য ফি, সরাসরি নগদ আয়' : 'Zero Joining Fee. Direct Cash Revenue.'}
+          </h2>
+          <div className="grid grid-cols-2 gap-3 text-center">
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+              <p className="text-2xl font-bold text-primary-green">{isBn ? '৳০' : '৳0'}</p>
+              <p className="text-xs text-dark-text/70">
+                {isBn ? 'জয়েনিং ও মাসিক ফি' : 'Joining & Monthly Fee'}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+              <p className="text-2xl font-bold text-fresh-green">{isBn ? '৭০%+' : '70%+'}</p>
+              <p className="text-xs text-dark-text/70">
+                {isBn ? 'ক্রেতা পূর্ণ মূল্যে ফেরেন' : 'Return at Full Price'}
+              </p>
+            </div>
+          </div>
+          <p className="text-xs leading-relaxed text-dark-text/75">
+            {isBn
+              ? 'দোকান বন্ধের আগে বাড়তি খাবার অপচয় না করে নগদ অর্থ পুনরুদ্ধার করুন এবং নতুন স্থানীয় ক্রেতাদের সাথে পরিচিত হোন।'
+              : 'Turn unsold closing-time portions into direct cash recovery while introducing new neighborhood diners to your brand.'}
+          </p>
+        </div>
+
+        <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7">
+          <h2 className="text-xl font-bold text-dark-text">
+            {isBn ? 'কীভাবে অতিরিক্ত খাবার বাঁচে' : 'Why Surplus Happens & How We Rescue It'}
+          </h2>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-xl bg-soft-bg p-3.5">
+              <p className="text-xs font-bold text-primary-green">
+                {isBn ? 'বেকারি ও পেস্ট্রি' : 'Fresh Daily Bakes'}
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-dark-text/75">
+                {isBn
+                  ? 'প্রতিদিনের তাজা রুটি ও কেক পরের দিন রাখা যায় না—তাই সন্ধ্যায় সারপ্রাইজ বক্সে ৫০–৬০% ছাড়ে বিক্রি হয়।'
+                  : 'Artisan loaves and pastries cannot stay on shelves overnight—packed fresh each evening at half price.'}
+              </p>
+            </div>
+            <div className="rounded-xl bg-soft-bg p-3.5">
+              <p className="text-xs font-bold text-primary-green">
+                {isBn ? 'বিরিয়ানি ও হট মিলস' : 'Closing-Time Kitchens'}
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-dark-text/75">
+                {isBn
+                  ? 'বড় হাঁড়ির অতিরিক্ত কাচ্চি ও তেহারি সময় অনুযায়ী দাম কমে শিক্ষার্থী ও পরিবারের টেবিলে পৌঁছে যায়।'
+                  : 'Extra fresh kacchi and tehari portions drop dynamically in price so nothing gets wasted after 10 PM.'}
+              </p>
+            </div>
+            <div className="rounded-xl bg-soft-bg p-3.5">
+              <p className="text-xs font-bold text-primary-green">
+                {isBn ? 'এনজিও নিরাপত্তা হ্যান্ডঅফ' : 'Verified NGO Aid'}
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-dark-text/75">
+                {isBn
+                  ? 'অবিক্রীত খাবার ডিজিটাল স্বাক্ষরিত ই-রসিদের মাধ্যমে একই এলাকার যাচাইকৃত এনজিওতে পৌঁছে দেওয়া হয়।'
+                  : 'Unclaimed surplus goes straight to local verified NGOs with time-stamped digital e-receipts.'}
+              </p>
+            </div>
           </div>
         </div>
       </section>

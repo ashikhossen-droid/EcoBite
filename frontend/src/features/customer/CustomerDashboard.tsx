@@ -317,22 +317,31 @@ export default function CustomerDashboard() {
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            void navigator.clipboard.writeText(referralCode).then(() => {
-              toast.success(
-                isBn
-                  ? `রেফারেল কোড ${referralCode} কপি হয়েছে!`
-                  : `Referral code ${referralCode} copied!`
-              );
-            });
-          }}
-          className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-fresh-green/35 bg-soft-bg px-3.5 text-xs font-bold text-primary-green transition hover:bg-fresh-green hover:text-white"
-        >
-          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{isBn ? 'কোড কপি করুন' : 'Copy Referral'}</span>
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard.writeText(referralCode).then(() => {
+                toast.success(
+                  isBn
+                    ? `রেফারেল কোড ${referralCode} কপি হয়েছে!`
+                    : `Referral code ${referralCode} copied!`
+                );
+              });
+            }}
+            className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-fresh-green/35 bg-soft-bg px-3.5 text-xs font-bold text-primary-green transition hover:bg-fresh-green hover:text-white"
+          >
+            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{isBn ? 'কোড কপি করুন' : 'Copy Referral'}</span>
+          </button>
+          <Link
+            to="/request-store"
+            className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-bold text-dark-text transition hover:border-fresh-green hover:text-primary-green"
+          >
+            <Store className="h-3.5 w-3.5 text-fresh-green" aria-hidden="true" />
+            <span>{isBn ? 'দোকান রেফার করুন' : 'Refer a Store'}</span>
+          </Link>
+        </div>
       </section>
 
       {/* Eco Saver Badges & Streak */}

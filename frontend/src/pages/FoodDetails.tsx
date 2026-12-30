@@ -238,17 +238,20 @@ export default function FoodDetailsPage() {
                 }}
                 className="h-full w-full object-cover"
               />
-              <div className="absolute top-4 left-4 flex flex-wrap gap-2">
+              <div className="absolute top-3.5 left-3.5 flex flex-wrap gap-2">
                 <DiscountBadge discountPercent={discountPercent} />
-                {extras.isSurpriseBag && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-primary-green/90 px-3 py-1 text-xs font-semibold text-white shadow-xs">
+              </div>
+
+              {extras.isSurpriseBag && (
+                <div className="absolute bottom-3 left-3.5">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-primary-green/95 px-3 py-1 text-xs font-semibold text-white shadow-sm">
                     <Sparkles className="h-3.5 w-3.5 text-discount-gold" aria-hidden="true" />
                     {isBn ? 'সারপ্রাইজ বক্স' : 'Surprise Box'}
                   </span>
-                )}
-              </div>
+                </div>
+              )}
 
-              <div className="absolute top-4 right-4 flex items-center gap-2">
+              <div className="absolute top-3.5 right-3.5 flex items-center gap-1.5">
                 <span className="rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-dark-text shadow-xs">
                   {translateCategory(food.category, lang)}
                 </span>
@@ -534,16 +537,19 @@ export default function FoodDetailsPage() {
               </button>
               <input
                 id="reserve-qty"
-                type="number"
-                min={1}
-                max={Math.max(1, food.quantity)}
+                type="text"
+                inputMode="numeric"
                 disabled={isSoldOut || isExpired}
-                value={quantity}
+                value={formatDigits(quantity, lang)}
                 onChange={(e) => {
-                  const parsed = Number.parseInt(e.target.value, 10);
+                  const ascii = e.target.value.replace(/[০-৯]/g, (d) =>
+                    String(['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'].indexOf(d))
+                  );
+                  const parsed = Number.parseInt(ascii.replace(/\D/g, ''), 10);
                   if (Number.isNaN(parsed)) return;
                   setQuantity(Math.min(Math.max(1, parsed), Math.max(1, food.quantity)));
                 }}
+                aria-label={isBn ? 'পরিমাণ' : 'Quantity'}
                 className="h-11 w-20 rounded-lg border border-slate-200 bg-white text-center text-base font-bold text-dark-text"
               />
               <button
@@ -577,7 +583,7 @@ export default function FoodDetailsPage() {
             type="button"
             disabled={isSoldOut || isExpired || isNonCustomer}
             onClick={handleReserveTrigger}
-            className="mt-4 inline-flex min-h-[46px] w-full items-center justify-center rounded-lg bg-primary-green px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-green/90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-4 inline-flex min-h-[46px] w-full items-center justify-center rounded-lg bg-primary-green px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-green/90 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-700"
           >
             {isExpired
               ? isBn
@@ -680,7 +686,7 @@ export default function FoodDetailsPage() {
             type="button"
             disabled={isSoldOut || isExpired || isNonCustomer}
             onClick={handleReserveTrigger}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-primary-green px-5 text-sm font-semibold text-white transition hover:bg-primary-green/90 disabled:opacity-50"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-primary-green px-5 text-sm font-semibold text-white transition hover:bg-primary-green/90 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-700"
           >
             {isExpired
               ? isBn
