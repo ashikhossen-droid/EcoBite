@@ -177,15 +177,56 @@ shopRouter.patch('/items/:id', validate(itemSchema.partial()), asyncHandler(asyn
     return;
   }
 
+  const nextBase = req.body.basePrice ?? item.basePrice;
+  const nextMin = req.body.minPrice ?? item.minPrice;
+  const nextCloses = req.body.closesAt ? new Date(req.body.closesAt) : item.closesAt;
+  if (nextMin > nextBase) {
+    fail(res, 400, 'VALIDATION_ERROR', 'minPrice must be <= basePrice');
+    return;
+  }
+
+  let livePriceFields: {
+    currentPrice?: number;
+    discountPercentage?: number;
+    nextChangeAt?: Date | null;
+    priceVerifiedAt?: Date;
+  } = {};
+  if ('basePrice' in req.body || 'minPrice' in req.body || 'closesAt' in req.body) {
+    try {
+      const [priced] = await fetchPrices([{ id: item.id, basePrice: nextBase, minPrice: nextMin, closesAt: nextCloses }], 2000);
+      if (priced) {
+        livePriceFields = {
+          currentPrice: priced.price,
+          discountPercentage: priced.discount,
+          nextChangeAt: priced.nextChangeAt ? new Date(priced.nextChangeAt) : null,
+          priceVerifiedAt: new Date(),
+        };
+      }
+    } catch {
+      // Worker will reprice within 30s if pricing service is temporarily offline
+    }
+  }
+
   const updated = await prisma.item.update({
     where: { id: item.id },
     data: {
       ...req.body,
+      ...livePriceFields,
       ...(req.body.madeAt ? { madeAt: new Date(req.body.madeAt) } : {}),
-      ...(req.body.closesAt ? { closesAt: new Date(req.body.closesAt) } : {}),
+      ...(req.body.closesAt ? { closesAt: nextCloses } : {}),
       ...(req.body.safeUntil ? { safeUntil: new Date(req.body.safeUntil) } : {}),
     },
   });
+  if (livePriceFields.currentPrice !== undefined && livePriceFields.currentPrice !== item.currentPrice) {
+    await prisma.pricingLog.create({
+      data: {
+        itemId: item.id,
+        oldPrice: item.currentPrice,
+        newPrice: livePriceFields.currentPrice,
+        discountPercentage: livePriceFields.discountPercentage ?? item.discountPercentage,
+      },
+    });
+  }
   ok(res, updated);
 }));
 

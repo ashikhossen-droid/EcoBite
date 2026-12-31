@@ -76,3 +76,34 @@ customerRouter.post('/notifications/:id/read', requireAuth, asyncHandler(async (
   });
   ok(res, { read: true });
 }));
+
+customerRouter.post('/notifications/read-all', requireAuth, asyncHandler(async (req, res) => {
+  await prisma.notification.updateMany({
+    where: { userId: req.user!.id, readAt: null },
+    data: { readAt: new Date() },
+  });
+  ok(res, { readAll: true });
+}));
+
+const reviewSchema = z.object({
+  targetId: z.string().min(1).max(100),
+  kind: z.enum(['customer', 'donor', 'ngo']).default('customer'),
+  areaName: z.string().min(2).max(80),
+  rating: z.number().int().min(1).max(5),
+  comment: z.string().min(2).max(400),
+}).strict();
+
+customerRouter.post('/reviews', requireAuth, requireRole(Role.customer, Role.charity), validate(reviewSchema), asyncHandler(async (req, res) => {
+  const created = await prisma.review.create({
+    data: {
+      authorId: req.user!.id,
+      authorName: req.user!.name,
+      kind: req.body.kind,
+      targetId: req.body.targetId,
+      areaName: req.body.areaName.trim(),
+      rating: req.body.rating,
+      comment: req.body.comment.trim(),
+    },
+  });
+  ok(res, created, 201);
+}));

@@ -1,6 +1,7 @@
 import { AdminStats, Donation, Order, PricingLog, User, UserStatus } from '../types';
 import { ApiEnvelope, apiClient, unwrapApi } from './api';
 import {
+  BackendAreaRef,
   BackendDonation,
   BackendPricingLog,
   BackendReservation,
@@ -11,6 +12,7 @@ import {
   mapBackendUser,
   toFrontendArea,
 } from './backendAdapter';
+import { BackendStoreRequest } from './extras';
 import { mockApi } from './mockApi';
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
@@ -39,6 +41,32 @@ interface BackendPendingOrg {
 interface BackendPendingPayload {
   shops: BackendPendingOrg[];
   charities: BackendPendingOrg[];
+}
+
+export interface AdminReportRecord {
+  id: string;
+  type: 'food_safety' | 'shop_closed' | 'customer_behavior';
+  note: string;
+  status: 'open' | 'upheld' | 'dismissed';
+  createdAt: string;
+  reporter?: { name: string; role: string } | null;
+  reservation?: { id: string; customerId: string; shopId: string } | null;
+}
+
+export interface AdminAppealRecord {
+  id: string;
+  customerId: string;
+  reservationId: string;
+  type: 'no_show' | 'late_cancel' | 'report_upheld';
+  points: number;
+  appealNote?: string | null;
+  appealedAt?: string | null;
+  customer?: { name: string; email: string } | null;
+}
+
+export interface AdminAbuseFlags {
+  sharedIps: Array<{ ipHash: string; _count: number }>;
+  frequentCancels: Array<{ userId: string; _count: number }>;
 }
 
 export async function getAdminStats(): Promise<AdminStats> {
@@ -156,4 +184,69 @@ export async function getAdminPricingLogs(): Promise<PricingLog[]> {
   }
   const res = await apiClient.get<ApiEnvelope<BackendPricingLog[]>>('/admin/pricing-logs');
   return unwrapApi(res.data).map(mapBackendPricingLog);
+}
+
+export async function getAdminReports(): Promise<AdminReportRecord[]> {
+  if (USE_MOCK) return [];
+  const res = await apiClient.get<ApiEnvelope<AdminReportRecord[]>>('/admin/reports');
+  return unwrapApi(res.data);
+}
+
+export async function resolveAdminReport(
+  reportId: string,
+  status: 'upheld' | 'dismissed'
+): Promise<void> {
+  if (USE_MOCK) return;
+  await apiClient.patch(`/admin/reports/${reportId}`, { status });
+}
+
+export async function getAdminAppeals(): Promise<AdminAppealRecord[]> {
+  if (USE_MOCK) return [];
+  const res = await apiClient.get<ApiEnvelope<AdminAppealRecord[]>>('/admin/appeals');
+  return unwrapApi(res.data);
+}
+
+export async function removeAdminStrike(strikeId: string): Promise<void> {
+  if (USE_MOCK) return;
+  await apiClient.patch(`/admin/strikes/${strikeId}`, { remove: true });
+}
+
+export async function getAdminFlags(): Promise<AdminAbuseFlags> {
+  if (USE_MOCK) return { sharedIps: [], frequentCancels: [] };
+  const res = await apiClient.get<ApiEnvelope<AdminAbuseFlags>>('/admin/flags');
+  return unwrapApi(res.data);
+}
+
+export async function getAdminAreas(): Promise<BackendAreaRef[]> {
+  if (USE_MOCK) return [];
+  const res = await apiClient.get<ApiEnvelope<BackendAreaRef[]>>('/areas');
+  return unwrapApi(res.data);
+}
+
+export async function createAdminArea(name: string): Promise<BackendAreaRef> {
+  const res = await apiClient.post<ApiEnvelope<BackendAreaRef>>('/admin/areas', {
+    name: name.trim(),
+  });
+  return unwrapApi(res.data);
+}
+
+export async function deleteAdminArea(id: string): Promise<void> {
+  await apiClient.delete(`/admin/areas/${id}`);
+}
+
+export async function getAdminStoreRequests(): Promise<BackendStoreRequest[]> {
+  if (USE_MOCK) return [];
+  const res = await apiClient.get<ApiEnvelope<BackendStoreRequest[]>>('/admin/store-requests');
+  return unwrapApi(res.data);
+}
+
+export async function updateAdminStoreRequest(
+  id: string,
+  status: 'pending' | 'reviewed' | 'onboarded'
+): Promise<BackendStoreRequest> {
+  const res = await apiClient.patch<ApiEnvelope<BackendStoreRequest>>(
+    `/admin/store-requests/${id}`,
+    { status }
+  );
+  return unwrapApi(res.data);
 }

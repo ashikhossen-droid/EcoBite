@@ -99,6 +99,8 @@ export interface BackendDonation {
   collectBy?: string;
   respondedAt?: string | null;
   collectedAt?: string | null;
+  collectorSignature?: string | null;
+  receiptNumber?: string | null;
   createdAt: string;
   item?: {
     name?: string;
@@ -348,6 +350,8 @@ export function mapBackendDonation(raw: BackendDonation): Donation {
     rejectedByNgoIds: [],
     createdAt: raw.createdAt,
     receivedAt: raw.collectedAt ?? undefined,
+    receivedSignature: raw.collectorSignature ?? undefined,
+    receiptNumber: raw.receiptNumber ?? undefined,
   };
 }
 

@@ -154,11 +154,12 @@ export default function NgoDashboard() {
 
     setIsReceiving(true);
     try {
-      const updated = await receiveNgoDonation(receiveTarget.id);
-      const receiptNo = `ECO-NGO-${String(Date.now()).slice(-6)}`;
+      const updated = await receiveNgoDonation(receiveTarget.id, cleanSig);
+      const receiptNo =
+        updated.receiptNumber ?? `ECO-NGO-${String(Date.now()).slice(-6)}`;
       const sigRecord = {
         receiptNo,
-        signature: cleanSig,
+        signature: updated.receivedSignature ?? cleanSig,
         signedAt: updated.receivedAt ?? new Date().toISOString(),
       };
       setNgoReceipts((prev) => {
@@ -613,7 +614,8 @@ export default function NgoDashboard() {
               <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                 <span className="font-bold text-primary-green">EcoBite E-Receipt</span>
                 <span className="font-mono text-xs font-bold text-dark-text">
-                  {ngoReceipts[receiptTarget.id]?.receiptNo ??
+                  {receiptTarget.receiptNumber ??
+                    ngoReceipts[receiptTarget.id]?.receiptNo ??
                     `ECO-NGO-${receiptTarget.id.slice(-4).toUpperCase()}`}
                 </span>
               </div>
@@ -643,7 +645,8 @@ export default function NgoDashboard() {
                   {isBn ? 'ডিজিটাল স্বাক্ষর:' : 'Verified Digital Signature:'}
                 </p>
                 <p className="font-serif text-base font-bold italic text-primary-green">
-                  {ngoReceipts[receiptTarget.id]?.signature ??
+                  {receiptTarget.receivedSignature ??
+                    ngoReceipts[receiptTarget.id]?.signature ??
                     (user?.name ? `${user.name} (Verified)` : 'EcoBite Verified NGO')}
                 </p>
               </div>

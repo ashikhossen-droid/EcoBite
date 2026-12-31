@@ -228,9 +228,11 @@ model Donation {
   status      DonationStatus @default(pending)
   respondBy   DateTime       @map("respond_by")
   collectBy   DateTime       @map("collect_by")
-  respondedAt DateTime?      @map("responded_at")
-  collectedAt DateTime?      @map("collected_at")
-  createdAt   DateTime       @default(now()) @map("created_at")
+  respondedAt        DateTime?      @map("responded_at")
+  collectedAt        DateTime?      @map("collected_at")
+  collectorSignature String?        @map("collector_signature")
+  receiptNumber      String?        @map("receipt_number")
+  createdAt          DateTime       @default(now()) @map("created_at")
   updatedAt   DateTime       @updatedAt @map("updated_at")
 
   item        Item           @relation(fields: [itemId], references: [id])
@@ -351,4 +353,32 @@ model AbuseEvent {
   @@index([ipHash, type, createdAt])
   @@index([userId, type, createdAt])
   @@map("abuse_events")
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  authorId   String?  @map("author_id")
+  authorName String   @map("author_name")
+  kind       String   @default("customer")
+  targetId   String   @map("target_id")
+  areaName   String   @map("area_name")
+  rating     Int
+  comment    String
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("reviews")
+}
+
+model StoreRequest {
+  id        String   @id @default(cuid())
+  shopName  String   @map("shop_name")
+  areaName  String   @map("area_name")
+  note      String   @default("")
+  votes     Int      @default(1)
+  status    String   @default("pending")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([votes, createdAt])
+  @@map("store_requests")
 }

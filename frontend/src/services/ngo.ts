@@ -40,12 +40,13 @@ export async function rejectNgoDonation(id: string): Promise<void> {
   await apiClient.post(`/charity/donations/${id}/reject`);
 }
 
-export async function receiveNgoDonation(id: string): Promise<Donation> {
+export async function receiveNgoDonation(id: string, signature?: string): Promise<Donation> {
   if (USE_MOCK) {
     return mockApi.receiveNgoDonation(id);
   }
   const res = await apiClient.post<ApiEnvelope<BackendDonation>>(
-    `/charity/donations/${id}/collected`
+    `/charity/donations/${id}/collected`,
+    signature ? { signature } : {}
   );
   return mapBackendDonation(unwrapApi(res.data));
 }

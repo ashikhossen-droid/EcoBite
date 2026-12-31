@@ -1,6 +1,7 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { prisma, DonationStatus, ItemStatus, OrgStatus, ReservationStatus } from '@ecobite/db';
-import { asyncHandler, fail, normalizeCategory, ok, resolveAreaId } from '../lib/core.js';
+import { asyncHandler, fail, normalizeCategory, ok, resolveAreaId, validate } from '../lib/core.js';
 import { fetchPrices } from '../lib/pricing.js';
 
 export const publicRouter = Router();
@@ -133,4 +134,50 @@ publicRouter.get('/impact', asyncHandler(async (_req, res) => {
     activeRestaurants,
     partnerNgos,
   });
+}));
+
+publicRouter.get('/reviews', asyncHandler(async (_req, res) => {
+  const rows = await prisma.review.findMany({
+    orderBy: { createdAt: 'desc' },
+    take: 50,
+  });
+  ok(res, rows);
+}));
+
+publicRouter.get('/store-requests', asyncHandler(async (_req, res) => {
+  const rows = await prisma.storeRequest.findMany({
+    orderBy: [{ votes: 'desc' }, { createdAt: 'desc' }],
+    take: 30,
+  });
+  ok(res, rows);
+}));
+
+const storeRequestSchema = z.object({
+  shopName: z.string().min(2).max(120),
+  areaName: z.string().min(2).max(80),
+  note: z.string().max(300).optional().default(''),
+}).strict();
+
+publicRouter.post('/store-requests', validate(storeRequestSchema), asyncHandler(async (req, res) => {
+  const created = await prisma.storeRequest.create({
+    data: {
+      shopName: req.body.shopName.trim(),
+      areaName: req.body.areaName.trim(),
+      note: req.body.note.trim(),
+    },
+  });
+  ok(res, created, 201);
+}));
+
+publicRouter.post('/store-requests/:id/vote', asyncHandler(async (req, res) => {
+  const existing = await prisma.storeRequest.findUnique({ where: { id: req.params.id } });
+  if (!existing) {
+    fail(res, 404, 'NOT_FOUND', 'Store request not found');
+    return;
+  }
+  const updated = await prisma.storeRequest.update({
+    where: { id: existing.id },
+    data: { votes: { increment: 1 } },
+  });
+  ok(res, updated);
 }));

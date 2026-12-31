@@ -221,3 +221,21 @@ adminRouter.delete('/areas/:id', asyncHandler(async (req, res) => {
   await prisma.area.delete({ where: { id: req.params.id } });
   ok(res, { deleted: true });
 }));
+
+adminRouter.get('/store-requests', asyncHandler(async (_req, res) => {
+  const rows = await prisma.storeRequest.findMany({
+    orderBy: [{ votes: 'desc' }, { createdAt: 'desc' }],
+    take: 100,
+  });
+  ok(res, rows);
+}));
+
+adminRouter.patch('/store-requests/:id', validate(z.object({ status: z.enum(['pending', 'reviewed', 'onboarded']) }).strict()), asyncHandler(async (req, res) => {
+  const existing = await prisma.storeRequest.findUnique({ where: { id: req.params.id } });
+  if (!existing) { fail(res, 404, 'NOT_FOUND', 'Store request not found'); return; }
+  const updated = await prisma.storeRequest.update({
+    where: { id: existing.id },
+    data: { status: req.body.status },
+  });
+  ok(res, updated);
+}));

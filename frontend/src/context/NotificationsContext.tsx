@@ -8,6 +8,13 @@ import React, {
 } from 'react';
 import { getFoods } from '../services/foods';
 import { isMockMode } from '../services/auth';
+import { getStoredToken } from '../services/api';
+import {
+  BackendNotification,
+  getBackendNotifications,
+  markAllBackendNotificationsRead,
+  markBackendNotificationRead,
+} from '../services/extras';
 import { FoodItem } from '../types';
 import { calculateDynamicPrice } from '../utils/pricing';
 import { useFavorites } from './FavoritesContext';
@@ -56,12 +63,17 @@ const NotificationsContext = createContext<NotificationsContextValue | null>(nul
 export function NotificationsProvider({ children }: { children: React.ReactNode }) {
   const { favoriteIds } = useFavorites();
   const [foods, setFoods] = useState<FoodItem[]>([]);
+  const [serverNotifs, setServerNotifs] = useState<BackendNotification[]>([]);
   const [readIds, setReadIds] = useState<string[]>(readPersistedReadIds);
 
   const refreshNotifications = useCallback(async () => {
     try {
       const list = await getFoods({});
       setFoods(list);
+      if (!isMockMode() && getStoredToken()) {
+        const rows = await getBackendNotifications();
+        setServerNotifs(rows);
+      }
     } catch {
       // Ignore background notification polling failures cleanly
     }
@@ -93,7 +105,21 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     const readSet = new Set(readIds);
     const favSet = new Set(favoriteIds);
 
-    return foods
+    const serverMapped: AppNotification[] = serverNotifs.map((n) => {
+      const foodIdMatch = n.link?.match(/\/(?:foods|items)\/([^/?#]+)/);
+      return {
+        id: `srv:${n.id}`,
+        foodId: foodIdMatch?.[1] ?? '',
+        foodName: n.title,
+        restaurantName: n.body,
+        discountPercent: 0,
+        currentPrice: 0,
+        closingTime: n.createdAt,
+        read: Boolean(n.readAt) || readSet.has(`srv:${n.id}`),
+      };
+    });
+
+    const priceDrops = foods
       .filter((food) => favSet.has(food.id) && food.quantity > 0)
       .map((food) => {
         const priced = mockEnabled
@@ -117,7 +143,9 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       })
       .filter((n) => n.discountPercent >= 20)
       .sort((a, b) => b.discountPercent - a.discountPercent);
-  }, [favoriteIds, foods, readIds]);
+
+    return [...serverMapped, ...priceDrops];
+  }, [favoriteIds, foods, readIds, serverNotifs]);
 
   const unreadCount = useMemo(
     () => notifications.filter((n) => !n.read).length,
@@ -126,6 +154,15 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
 
   const markAsRead = useCallback((id: string) => {
     setReadIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    if (!isMockMode() && id.startsWith('srv:') && getStoredToken()) {
+      const rawId = id.slice(4);
+      setServerNotifs((prev) =>
+        prev.map((n) => (n.id === rawId ? { ...n, readAt: new Date().toISOString() } : n))
+      );
+      void markBackendNotificationRead(rawId).catch(() => {
+        // Ignore network error after optimistic mark
+      });
+    }
   }, []);
 
   const markAllAsRead = useCallback(() => {
@@ -134,6 +171,14 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       notifications.forEach((n) => merged.add(n.id));
       return Array.from(merged);
     });
+    if (!isMockMode() && getStoredToken()) {
+      setServerNotifs((prev) =>
+        prev.map((n) => ({ ...n, readAt: n.readAt ?? new Date().toISOString() }))
+      );
+      void markAllBackendNotificationsRead().catch(() => {
+        // Ignore network error after optimistic mark
+      });
+    }
   }, [notifications]);
 
   return (

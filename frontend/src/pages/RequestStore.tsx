@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { CheckCircle2, MapPin, Send, Store } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { isMockMode } from '../services/auth';
+import {
+  createStoreRequestApi,
+  getStoreRequestsApi,
+  voteStoreRequestApi,
+} from '../services/extras';
 import { AREAS } from '../types';
 import { formatDigits, translateArea } from '../utils/i18n';
 
@@ -53,6 +59,30 @@ export default function RequestStorePage() {
   });
 
   useEffect(() => {
+    if (isMockMode()) return;
+    let active = true;
+    void getStoreRequestsApi()
+      .then((rows) => {
+        if (!active || rows.length === 0) return;
+        setRequests(
+          rows.map((r) => ({
+            id: r.id,
+            restaurantName: r.shopName,
+            area: r.areaName,
+            note: r.note,
+            votes: r.votes,
+          }))
+        );
+      })
+      .catch(() => {
+        // Keep local fallback if backend offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     try {
       window.localStorage.setItem(REQUESTS_STORAGE_KEY, JSON.stringify(requests));
     } catch {
@@ -80,6 +110,33 @@ export default function RequestStorePage() {
     setRestaurantName('');
     setCustomArea('');
     setNote('');
+
+    if (!isMockMode()) {
+      void createStoreRequestApi({
+        shopName: item.restaurantName,
+        areaName: item.area,
+        note: item.note,
+      })
+        .then((saved) => {
+          setRequests((prev) =>
+            prev.map((r) =>
+              r.id === item.id
+                ? {
+                    id: saved.id,
+                    restaurantName: saved.shopName,
+                    area: saved.areaName,
+                    note: saved.note,
+                    votes: saved.votes,
+                  }
+                : r
+            )
+          );
+        })
+        .catch(() => {
+          // Keep optimistic local item
+        });
+    }
+
     toast.success(
       isBn
         ? 'আপনার অনুরোধটি যোগ করা হয়েছে! দ্রুতই দল এটি পর্যালোচনা করবে।'
@@ -91,6 +148,11 @@ export default function RequestStorePage() {
     setRequests((prev) =>
       prev.map((r) => (r.id === id ? { ...r, votes: r.votes + 1 } : r))
     );
+    if (!isMockMode() && !id.startsWith('req-')) {
+      void voteStoreRequestApi(id).catch(() => {
+        // Ignore network error after optimistic update
+      });
+    }
     toast.success(isBn ? 'ভোট যুক্ত হয়েছে!' : 'Vote added!');
   };
 

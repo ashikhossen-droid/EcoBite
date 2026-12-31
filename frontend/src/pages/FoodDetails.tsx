@@ -160,7 +160,8 @@ export default function FoodDetailsPage() {
   const isExpired = Number.isNaN(closingMs) || closingMs <= nowMs;
   const isSoldOut = food.quantity <= 0;
   const isNonCustomer = isAuthenticated && user?.role !== 'CUSTOMER';
-  const canReserve = !isExpired && !isSoldOut && !isNonCustomer;
+  const isPriceUnavailable = !mockEnabled && food.priceAvailable === false;
+  const canReserve = !isExpired && !isSoldOut && !isNonCustomer && !isPriceUnavailable;
 
   const handleReserveTrigger = () => {
     if (!isAuthenticated) {
@@ -458,37 +459,65 @@ export default function FoodDetailsPage() {
               </span>
             </div>
             <div className="mt-4 space-y-2">
-              {TIER_ROWS.map((row) => {
-                const tierPrice = Math.max(
-                  food.minPrice,
-                  Math.round(food.originalPrice * (1 - row.discount / 100))
-                );
-                const isActive = livePricing.tierDiscountPercent === row.discount;
-                return (
-                  <div
-                    key={row.labelEn}
-                    className={`flex items-center justify-between rounded-lg border px-3.5 py-2.5 text-sm ${
-                      isActive
-                        ? 'border-fresh-green bg-fresh-green/10 font-semibold text-dark-text'
-                        : 'border-slate-100 bg-soft-bg/60 text-dark-text/70'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2">
-                      <span>{isBn ? row.labelBn : row.labelEn}</span>
-                      {isActive && (
-                        <span className="rounded-full bg-primary-green px-2 py-0.5 text-[10px] font-bold text-white">
-                          {isBn ? 'বর্তমান ধাপ' : 'CURRENT TIER'}
+              {!mockEnabled && food.priceSchedule && food.priceSchedule.length > 0
+                ? food.priceSchedule.map((step, idx) => {
+                    const isActive = idx === 0;
+                    return (
+                      <div
+                        key={`${step.at}-${String(idx)}`}
+                        className={`flex items-center justify-between rounded-lg border px-3.5 py-2.5 text-sm ${
+                          isActive
+                            ? 'border-fresh-green bg-fresh-green/10 font-semibold text-dark-text'
+                            : 'border-slate-100 bg-soft-bg/60 text-dark-text/70'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span>{formatDhakaDateTime(step.at, lang)}</span>
+                          {isActive && (
+                            <span className="rounded-full bg-primary-green px-2 py-0.5 text-[10px] font-bold text-white">
+                              {isBn ? 'বর্তমান ধাপ' : 'CURRENT TIER'}
+                            </span>
+                          )}
                         </span>
-                      )}
-                    </span>
-                    <span>
-                      {isBn
-                        ? `${formatDigits(row.discount, lang)}% ছাড় → ${formatBDT(tierPrice, lang)}`
-                        : `${String(row.discount)}% off → ${formatBDT(tierPrice, lang)}`}
-                    </span>
-                  </div>
-                );
-              })}
+                        <span>
+                          {isBn
+                            ? `${formatDigits(step.discount, lang)}% ছাড় → ${formatBDT(step.price, lang)}`
+                            : `${String(step.discount)}% off → ${formatBDT(step.price, lang)}`}
+                        </span>
+                      </div>
+                    );
+                  })
+                : TIER_ROWS.map((row) => {
+                    const tierPrice = Math.max(
+                      food.minPrice,
+                      Math.round(food.originalPrice * (1 - row.discount / 100))
+                    );
+                    const isActive = livePricing.tierDiscountPercent === row.discount;
+                    return (
+                      <div
+                        key={row.labelEn}
+                        className={`flex items-center justify-between rounded-lg border px-3.5 py-2.5 text-sm ${
+                          isActive
+                            ? 'border-fresh-green bg-fresh-green/10 font-semibold text-dark-text'
+                            : 'border-slate-100 bg-soft-bg/60 text-dark-text/70'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span>{isBn ? row.labelBn : row.labelEn}</span>
+                          {isActive && (
+                            <span className="rounded-full bg-primary-green px-2 py-0.5 text-[10px] font-bold text-white">
+                              {isBn ? 'বর্তমান ধাপ' : 'CURRENT TIER'}
+                            </span>
+                          )}
+                        </span>
+                        <span>
+                          {isBn
+                            ? `${formatDigits(row.discount, lang)}% ছাড় → ${formatBDT(tierPrice, lang)}`
+                            : `${String(row.discount)}% off → ${formatBDT(tierPrice, lang)}`}
+                        </span>
+                      </div>
+                    );
+                  })}
             </div>
           </div>
         </div>
@@ -581,7 +610,7 @@ export default function FoodDetailsPage() {
 
           <button
             type="button"
-            disabled={isSoldOut || isExpired || isNonCustomer}
+            disabled={isSoldOut || isExpired || isNonCustomer || isPriceUnavailable}
             onClick={handleReserveTrigger}
             className="mt-4 inline-flex min-h-[46px] w-full items-center justify-center rounded-lg bg-primary-green px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-green/90 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-700"
           >
@@ -593,13 +622,17 @@ export default function FoodDetailsPage() {
                 ? isBn
                   ? 'স্টক শেষ'
                   : 'Sold Out'
-                : isAuthenticated
+                : isPriceUnavailable
                   ? isBn
-                    ? 'রিজার্ভ করুন (দোকানে গিয়ে নগদ দিন)'
-                    : 'Reserve Pickup (Cash on Pickup)'
-                  : isBn
-                    ? 'রিজার্ভ করতে লগইন করুন'
-                    : 'Sign In to Reserve Pickup'}
+                    ? 'দাম এখন পাওয়া যাচ্ছে না'
+                    : 'Price Unavailable'
+                  : isAuthenticated
+                    ? isBn
+                      ? 'রিজার্ভ করুন (দোকানে গিয়ে নগদ দিন)'
+                      : 'Reserve Pickup (Cash on Pickup)'
+                    : isBn
+                      ? 'রিজার্ভ করতে লগইন করুন'
+                      : 'Sign In to Reserve Pickup'}
           </button>
 
           <p className="mt-2.5 text-center text-xs text-dark-text/65">
@@ -684,7 +717,7 @@ export default function FoodDetailsPage() {
           </div>
           <button
             type="button"
-            disabled={isSoldOut || isExpired || isNonCustomer}
+            disabled={isSoldOut || isExpired || isNonCustomer || isPriceUnavailable}
             onClick={handleReserveTrigger}
             className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-lg bg-primary-green px-5 text-sm font-semibold text-white transition hover:bg-primary-green/90 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-700"
           >
@@ -696,13 +729,17 @@ export default function FoodDetailsPage() {
                 ? isBn
                   ? 'স্টক শেষ'
                   : 'Sold Out'
-                : isAuthenticated
+                : isPriceUnavailable
                   ? isBn
-                    ? 'রিজার্ভ করুন'
-                    : 'Reserve Now'
-                  : isBn
-                    ? 'লগইন করে রিজার্ভ'
-                    : 'Sign In to Reserve'}
+                    ? 'দাম পাওয়া যাচ্ছে না'
+                    : 'Unavailable'
+                  : isAuthenticated
+                    ? isBn
+                      ? 'রিজার্ভ করুন'
+                      : 'Reserve Now'
+                    : isBn
+                      ? 'লগইন করে রিজার্ভ'
+                      : 'Sign In to Reserve'}
           </button>
         </div>
       </div>

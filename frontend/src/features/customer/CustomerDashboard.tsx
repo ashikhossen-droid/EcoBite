@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
+  AlertTriangle,
   Award,
   Check,
   Copy,
@@ -14,6 +15,7 @@ import {
   Printer,
   QrCode,
   Share2,
+  Shield,
   ShoppingBag,
   Star,
   Store,
@@ -27,6 +29,13 @@ import { useReviews } from '../../context/ReviewsContext';
 import { useNow } from '../../hooks/useNow';
 import { ApiServiceError } from '../../services/api';
 import { isMockMode, resendEmailOtp, verifyEmailOtp } from '../../services/auth';
+import {
+  appealStrike,
+  CustomerTrustInfo,
+  getMyTrust,
+  StrikeRecord,
+  submitCustomerReport,
+} from '../../services/extras';
 import { getFoods } from '../../services/foods';
 import { cancelOrder, getMyOrders } from '../../services/orders';
 import { FoodItem, Order } from '../../types';
@@ -76,6 +85,14 @@ export default function CustomerDashboard() {
   const [otpCode, setOtpCode] = useState('');
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [isResendingOtp, setIsResendingOtp] = useState(false);
+  const [trustInfo, setTrustInfo] = useState<CustomerTrustInfo | null>(null);
+  const [appealTarget, setAppealTarget] = useState<StrikeRecord | null>(null);
+  const [appealNote, setAppealNote] = useState('');
+  const [isAppealing, setIsAppealing] = useState(false);
+  const [reportOrder, setReportOrder] = useState<Order | null>(null);
+  const [reportType, setReportType] = useState<'food_safety' | 'shop_closed'>('food_safety');
+  const [reportNote, setReportNote] = useState('');
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
 
   const firstNameToken =
     (user?.name ?? 'GUEST').trim().split(/\s+/)[0]?.replace(/[^a-zA-Z0-9]/g, '') || 'GUEST';
@@ -109,9 +126,14 @@ export default function CustomerDashboard() {
     setIsLoading(true);
     setError(null);
     try {
-      const [orderList, foodList] = await Promise.all([getMyOrders(), getFoods({})]);
+      const [orderList, foodList, trust] = await Promise.all([
+        getMyOrders(),
+        getFoods({}),
+        getMyTrust().catch(() => null),
+      ]);
       setOrders(orderList);
       setAllFoods(foodList);
+      setTrustInfo(trust);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load your orders.');
     } finally {
@@ -392,6 +414,123 @@ export default function CustomerDashboard() {
           </p>
         </div>
       </section>
+
+      {/* Customer Trust Level & Strikes Card */}
+      {trustInfo && (
+        <section
+          aria-label="Account Trust Level"
+          className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span
+                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                  trustInfo.level === 'Blocked'
+                    ? 'bg-red-100 text-red-700'
+                    : trustInfo.level === 'Limited'
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-fresh-green/15 text-primary-green'
+                }`}
+              >
+                <Shield className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-bold text-dark-text">
+                    {isBn ? 'অ্যাকাউন্ট ট্রাস্ট লেভেল:' : 'Trust Standing:'}{' '}
+                    <span className="text-primary-green">
+                      {trustInfo.level === 'Trusted'
+                        ? isBn
+                          ? 'বিশ্বস্ত (Trusted)'
+                          : 'Trusted'
+                        : trustInfo.level === 'Limited'
+                          ? isBn
+                            ? 'সীমিত (Limited)'
+                            : 'Limited'
+                          : trustInfo.level === 'Blocked'
+                            ? isBn
+                              ? 'সাময়িক ব্লকড (Blocked)'
+                              : 'Blocked'
+                            : isBn
+                              ? 'নতুন (New)'
+                              : 'New'}
+                    </span>
+                  </h2>
+                  <span className="rounded-full bg-soft-bg px-2.5 py-0.5 text-xs font-semibold text-dark-text/80">
+                    {isBn
+                      ? `স্ট্রাইক: ${formatDigits(trustInfo.points, lang)} পয়েন্ট`
+                      : `Strikes: ${String(trustInfo.points)} pts`}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-dark-text/75">{trustInfo.reason}</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs font-semibold text-dark-text/80">
+              <span className="rounded-lg bg-soft-bg px-3 py-1.5">
+                {isBn
+                  ? `সর্বোচ্চ সক্রিয়: ${formatDigits(trustInfo.maxActive, lang)}টি`
+                  : `Max Active: ${String(trustInfo.maxActive)}`}
+              </span>
+              <span className="rounded-lg bg-soft-bg px-3 py-1.5">
+                {isBn
+                  ? `প্রতি অর্ডার সীমা: ${formatDigits(trustInfo.maxUnits, lang)}টি`
+                  : `Max Qty/Order: ${String(trustInfo.maxUnits)}`}
+              </span>
+            </div>
+          </div>
+
+          {trustInfo.strikes.length > 0 && (
+            <div className="mt-4 space-y-2 border-t border-slate-100 pt-3">
+              {trustInfo.strikes.map((strike) => (
+                <div
+                  key={strike.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-soft-bg px-3.5 py-2 text-xs"
+                >
+                  <div>
+                    <span className="font-bold text-dark-text">
+                      {strike.type === 'no_show'
+                        ? isBn
+                          ? 'পিকআপে অনুপস্থিতি (No-show)'
+                          : 'Pickup No-show'
+                        : strike.type === 'late_cancel'
+                          ? isBn
+                            ? 'দেরিতে বাতিল (Late Cancel)'
+                            : 'Late Cancel'
+                          : isBn
+                            ? 'রিপোর্ট নিশ্চিত (Report Upheld)'
+                            : 'Report Upheld'}
+                    </span>{' '}
+                    • +{formatDigits(strike.points, lang)} {isBn ? 'পয়েন্ট' : 'pts'} •{' '}
+                    {formatDhakaDateTime(strike.createdAt, lang)}
+                    {strike.removedAt && (
+                      <span className="ml-2 font-semibold text-fresh-green">
+                        ({isBn ? 'অ্যাডমিন সরিয়েছেন' : 'Removed'})
+                      </span>
+                    )}
+                    {strike.appealedAt && !strike.removedAt && (
+                      <span className="ml-2 font-semibold text-amber-700">
+                        ({isBn ? 'আপিল জমা হয়েছে' : 'Appealed'})
+                      </span>
+                    )}
+                  </div>
+                  {!strike.appealedAt && !strike.removedAt && !isMockMode() && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppealTarget(strike);
+                        setAppealNote('');
+                      }}
+                      className="rounded-lg border border-fresh-green/40 bg-white px-3 py-1 font-semibold text-primary-green hover:bg-fresh-green hover:text-white"
+                    >
+                      {isBn ? 'আপিল করুন' : 'Appeal Strike'}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Referral Invite Card */}
       <section className="flex flex-col justify-between gap-3 rounded-2xl border border-discount-gold/40 bg-white p-4 shadow-xs sm:flex-row sm:items-center">
@@ -813,6 +952,21 @@ export default function CustomerDashboard() {
                         </span>
                       </button>
                     )}
+
+                    {!isMockMode() && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReportOrder(order);
+                          setReportType('food_safety');
+                          setReportNote('');
+                        }}
+                        className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-dark-text/80 transition hover:border-amber-400 hover:text-amber-800"
+                      >
+                        <AlertTriangle className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
+                        <span>{isBn ? 'সমস্যা রিপোর্ট' : 'Report Issue'}</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </article>
@@ -1056,6 +1210,157 @@ export default function CustomerDashboard() {
                 className="min-h-[42px] rounded-lg bg-primary-green px-5 text-sm font-semibold text-white"
               >
                 {isBn ? 'রিভিউ প্রকাশ করুন' : 'Submit Review'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Strike Appeal Modal */}
+      <Modal
+        isOpen={Boolean(appealTarget)}
+        onClose={() => {
+          setAppealTarget(null);
+        }}
+        title={isBn ? 'স্ট্রাইক আপিল জমা দিন' : 'Appeal Strike'}
+        maxWidthClass="max-w-md"
+      >
+        {appealTarget && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (appealNote.trim().length < 3 || isAppealing) return;
+              setIsAppealing(true);
+              void appealStrike(appealTarget.id, appealNote)
+                .then(async () => {
+                  toast.success(isBn ? 'আপিল জমা হয়েছে।' : 'Appeal submitted.');
+                  setAppealTarget(null);
+                  await loadOrders();
+                })
+                .catch((err: unknown) => {
+                  toast.error(err instanceof ApiServiceError ? err.message : 'Appeal failed.');
+                })
+                .finally(() => {
+                  setIsAppealing(false);
+                });
+            }}
+            className="space-y-4"
+          >
+            <textarea
+              required
+              minLength={3}
+              rows={3}
+              value={appealNote}
+              onChange={(e) => {
+                setAppealNote(e.target.value);
+              }}
+              placeholder={
+                isBn ? 'স্ট্রাইক মওকুফের কারণ লিখুন...' : 'Explain why this strike should be removed...'
+              }
+              className="w-full rounded-xl border border-slate-200 p-3 text-sm"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setAppealTarget(null);
+                }}
+                className="min-h-[40px] rounded-lg border border-slate-200 px-4 text-xs font-semibold"
+              >
+                {isBn ? 'বাতিল' : 'Cancel'}
+              </button>
+              <button
+                type="submit"
+                disabled={isAppealing}
+                className="min-h-[40px] rounded-lg bg-primary-green px-4 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                {isBn ? 'আপিল পাঠান' : 'Submit Appeal'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Customer Problem Report Modal */}
+      <Modal
+        isOpen={Boolean(reportOrder)}
+        onClose={() => {
+          setReportOrder(null);
+        }}
+        title={isBn ? 'অর্ডার সমস্যা রিপোর্ট করুন' : 'Report Order Issue'}
+        maxWidthClass="max-w-md"
+      >
+        {reportOrder && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (reportNote.trim().length < 3 || isSubmittingReport) return;
+              setIsSubmittingReport(true);
+              void submitCustomerReport({
+                reservationId: reportOrder.id,
+                type: reportType,
+                note: reportNote,
+              })
+                .then(() => {
+                  toast.success(isBn ? 'রিপোর্ট জমা হয়েছে।' : 'Report submitted.');
+                  setReportOrder(null);
+                })
+                .catch((err: unknown) => {
+                  toast.error(err instanceof ApiServiceError ? err.message : 'Report failed.');
+                })
+                .finally(() => {
+                  setIsSubmittingReport(false);
+                });
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <label htmlFor="cust-report-type" className="mb-1 block text-xs font-semibold">
+                {isBn ? 'সমস্যার ধরন' : 'Issue Type'}
+              </label>
+              <select
+                id="cust-report-type"
+                value={reportType}
+                onChange={(e) => {
+                  setReportType(e.target.value as 'food_safety' | 'shop_closed');
+                }}
+                className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+              >
+                <option value="food_safety">
+                  {isBn ? 'খাবারের মান / নিরাপত্তা সমস্যা' : 'Food safety / quality issue'}
+                </option>
+                <option value="shop_closed">
+                  {isBn ? 'দোকান বন্ধ পাওয়া গেছে' : 'Shop was closed'}
+                </option>
+              </select>
+            </div>
+            <textarea
+              required
+              minLength={3}
+              rows={3}
+              value={reportNote}
+              onChange={(e) => {
+                setReportNote(e.target.value);
+              }}
+              placeholder={isBn ? 'সমস্যার বিস্তারিত লিখুন...' : 'Describe what happened...'}
+              className="w-full rounded-xl border border-slate-200 p-3 text-sm"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setReportOrder(null);
+                }}
+                className="min-h-[40px] rounded-lg border border-slate-200 px-4 text-xs font-semibold"
+              >
+                {isBn ? 'বাতিল' : 'Cancel'}
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmittingReport}
+                className="min-h-[40px] rounded-lg bg-primary-green px-4 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                {isBn ? 'রিপোর্ট পাঠান' : 'Submit Report'}
               </button>
             </div>
           </form>
