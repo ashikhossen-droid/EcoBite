@@ -1,7 +1,18 @@
 import bcrypt from 'bcrypt';
 import { prisma, Role, OrgStatus, ItemStatus, ReservationStatus } from './index.js';
 
-const AREAS = ['ধানমন্ডি', 'মিরপুর', 'উত্তরা', 'মোহাম্মদপুর', 'গুলশান'];
+const AREAS = [
+  'ধানমন্ডি',
+  'মিরপুর',
+  'পল্লবী',
+  'উত্তরা',
+  'মোহাম্মদপুর',
+  'গুলশান',
+  'বনানী',
+  'বসুন্ধরা',
+  'বাড্ডা',
+  'মতিঝিল',
+];
 
 const now = () => new Date();
 const addMin = (d: Date, m: number) => new Date(d.getTime() + m * 60_000);

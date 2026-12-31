@@ -131,11 +131,19 @@ reservationsRouter.get('/mine', asyncHandler(async (req, res) => {
     where: { customerId: req.user!.id },
     orderBy: { createdAt: 'desc' },
     include: {
-      item: { select: { name: true, imageUrl: true, basePrice: true } },
-      shop: { select: { name: true, address: true, area: { select: { name: true } } } },
+      item: { select: { id: true, name: true, imageUrl: true, basePrice: true, closesAt: true } },
+      shop: { select: { id: true, name: true, address: true, area: { select: { id: true, name: true } } } },
     },
   });
-  ok(res, rows.map(({ codeHash: _h, codeEncrypted: _e, ...r }) => r));
+  ok(
+    res,
+    rows.map(({ codeHash: _h, codeEncrypted, ...r }) => ({
+      ...r,
+      ...(r.status === ReservationStatus.reserved
+        ? { pickupCode: decryptPickupCode(codeEncrypted) }
+        : {}),
+    }))
+  );
 }));
 
 reservationsRouter.get('/:id', asyncHandler(async (req, res) => {

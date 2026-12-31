@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { prisma, DonationStatus, ItemStatus, OrgStatus, ReservationStatus } from '@ecobite/db';
-import { asyncHandler, fail, ok } from '../lib/core.js';
+import { asyncHandler, fail, normalizeCategory, ok, resolveAreaId } from '../lib/core.js';
 import { fetchPrices } from '../lib/pricing.js';
 
 export const publicRouter = Router();
@@ -14,10 +14,25 @@ publicRouter.get('/items', asyncHandler(async (req, res) => {
   const page = Math.max(1, Number(req.query.page || 1));
   const limit = Math.min(50, Math.max(1, Number(req.query.limit || 20)));
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-  const areaId = typeof req.query.areaId === 'string' ? req.query.areaId : '';
-  const category = typeof req.query.category === 'string' ? req.query.category : '';
+  const rawArea =
+    typeof req.query.areaId === 'string' && req.query.areaId
+      ? req.query.areaId
+      : typeof req.query.area === 'string'
+        ? req.query.area
+        : '';
+  const areaId = rawArea ? await resolveAreaId(rawArea) : undefined;
+  if (rawArea && !areaId) {
+    ok(res, [], 200, { page, limit, total: 0 });
+    return;
+  }
+  const category = normalizeCategory(typeof req.query.category === 'string' ? req.query.category : '');
   const surpriseBag = req.query.surpriseBag === 'true';
-  const sort = req.query.sort === 'price' ? 'price' : 'ending';
+  const sort =
+    req.query.sort === 'price'
+      ? 'price'
+      : req.query.sort === 'discount'
+        ? 'discount'
+        : 'ending';
   const now = new Date();
 
   const where = {
@@ -31,13 +46,20 @@ publicRouter.get('/items', asyncHandler(async (req, res) => {
     ...(q ? { OR: [{ name: { contains: q, mode: 'insensitive' as const } }, { description: { contains: q, mode: 'insensitive' as const } }] } : {}),
   };
 
+  const orderBy =
+    sort === 'price'
+      ? { currentPrice: 'asc' as const }
+      : sort === 'discount'
+        ? { discountPercentage: 'desc' as const }
+        : { closesAt: 'asc' as const };
+
   const [total, items] = await Promise.all([
     prisma.item.count({ where }),
     prisma.item.findMany({
       where,
       skip: (page - 1) * limit,
       take: limit,
-      orderBy: sort === 'price' ? { currentPrice: 'asc' } : { closesAt: 'asc' },
+      orderBy,
       include: { shop: { select: { id: true, name: true, address: true, area: { select: { id: true, name: true } } } } },
     }),
   ]);
@@ -87,7 +109,7 @@ publicRouter.get('/items/:id', asyncHandler(async (req, res) => {
 }));
 
 publicRouter.get('/impact', asyncHandler(async (_req, res) => {
-  const [pickups, donations] = await Promise.all([
+  const [pickups, donations, activeRestaurants, partnerNgos] = await Promise.all([
     prisma.reservation.findMany({
       where: { status: ReservationStatus.picked_up },
       select: { qty: true, unitPrice: true, item: { select: { basePrice: true } } },
@@ -96,6 +118,8 @@ publicRouter.get('/impact', asyncHandler(async (_req, res) => {
       where: { status: DonationStatus.collected },
       _sum: { qty: true },
     }),
+    prisma.shop.count({ where: { status: OrgStatus.approved } }),
+    prisma.charity.count({ where: { status: OrgStatus.approved } }),
   ]);
 
   const pickedUnits = pickups.reduce((s, r) => s + r.qty, 0);
@@ -106,5 +130,7 @@ publicRouter.get('/impact', asyncHandler(async (_req, res) => {
     mealsSaved: pickedUnits + mealsDonated,
     moneySaved,
     mealsDonated,
+    activeRestaurants,
+    partnerNgos,
   });
 }));

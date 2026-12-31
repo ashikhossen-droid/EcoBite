@@ -36,7 +36,10 @@ charityRouter.get('/donations', asyncHandler(async (req, res) => {
   const rows = await prisma.donation.findMany({
     where: { charityId: charity.id, status: { in: [DonationStatus.pending, DonationStatus.accepted] } },
     orderBy: { respondBy: 'asc' },
-    include: { item: { select: { name: true, safeUntil: true, shop: { select: { name: true, address: true, phone: true } } } } },
+    include: {
+      item: { select: { name: true, safeUntil: true, shop: { select: { id: true, name: true, address: true, phone: true, area: { select: { name: true } } } } } },
+      charity: { select: { id: true, name: true, userId: true } },
+    },
   });
   ok(res, rows);
 }));
@@ -47,7 +50,10 @@ charityRouter.get('/history', asyncHandler(async (req, res) => {
   const rows = await prisma.donation.findMany({
     where: { charityId: charity.id, status: { notIn: [DonationStatus.pending, DonationStatus.accepted] } },
     orderBy: { createdAt: 'desc' },
-    include: { item: { select: { name: true, shop: { select: { name: true } } } } },
+    include: {
+      item: { select: { name: true, shop: { select: { id: true, name: true, address: true, area: { select: { name: true } } } } } },
+      charity: { select: { id: true, name: true, userId: true } },
+    },
   });
   ok(res, rows);
 }));
@@ -73,4 +79,18 @@ charityRouter.post('/donations/:id/reject', asyncHandler(async (req, res) => {
   });
   if (upd.count !== 1) { fail(res, 409, 'INVALID_STATE', 'Offer cannot be rejected'); return; }
   ok(res, { rejected: true });
+}));
+
+charityRouter.post('/donations/:id/collected', asyncHandler(async (req, res) => {
+  const charity = await getMyCharity(req.user!.id);
+  if (!charity) { fail(res, 404, 'NOT_FOUND', 'Charity not found'); return; }
+  const d = await prisma.donation.findFirst({ where: { id: req.params.id, charityId: charity.id } });
+  if (!d) { fail(res, 404, 'NOT_FOUND', 'Donation not found'); return; }
+  const upd = await prisma.donation.updateMany({
+    where: { id: d.id, charityId: charity.id, status: DonationStatus.accepted },
+    data: { status: DonationStatus.collected, collectedAt: new Date() },
+  });
+  if (upd.count !== 1) { fail(res, 409, 'INVALID_STATE', 'Donation must be accepted first'); return; }
+  await prisma.item.update({ where: { id: d.itemId }, data: { donationState: 'collected', qty: 0 } });
+  ok(res, { ...d, status: DonationStatus.collected, collectedAt: new Date().toISOString() });
 }));

@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma, DonationStatus, ItemStatus, OrgStatus, ReportType, ReservationStatus, Role } from '@ecobite/db';
-import { asyncHandler, fail, normalizeDigits, ok, validate } from '../lib/core.js';
+import { asyncHandler, fail, normalizeCategory, normalizeDigits, ok, validate } from '../lib/core.js';
 import { fetchPrices } from '../lib/pricing.js';
 import { hashPickupCode } from '../lib/pickup.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
@@ -24,7 +24,7 @@ function recordFailedPickup(shopId: string) {
   failedPickups.set(shopId, list);
 }
 
-const CATEGORIES = ['ভাত ও বিরিয়ানি', 'বেকারি', 'স্ন্যাকস', 'মিষ্টি', 'পানীয়', 'অন্যান্য'] as const;
+const CATEGORIES = ['ভাত ও বিরিয়ানি', 'বেকারি', 'ফাস্ট ফুড', 'স্ন্যাকস', 'মিষ্টি', 'পানীয়', 'অন্যান্য'] as const;
 const ALLERGENS = ['দুধ', 'ডিম', 'বাদাম', 'গম', 'মাছ/চিংড়ি', 'সয়া'] as const;
 
 const profileSchema = z.object({
@@ -37,8 +37,15 @@ const profileSchema = z.object({
 const itemSchema = z.object({
   name: z.string().min(2).max(120),
   description: z.string().min(2).max(500),
-  category: z.enum(CATEGORIES),
-  imageUrl: z.string().url().refine((u) => u.startsWith('https://'), 'HTTPS URL only').optional().nullable(),
+  category: z.string().transform(normalizeCategory).refine(
+    (c): c is (typeof CATEGORIES)[number] => (CATEGORIES as readonly string[]).includes(c),
+    'Invalid category'
+  ),
+  imageUrl: z
+    .string()
+    .refine((u) => u.startsWith('https://') || u.startsWith('/images/'), 'HTTPS or preset /images/ path only')
+    .optional()
+    .nullable(),
   allergens: z.array(z.enum(ALLERGENS)).default([]),
   isSurpriseBag: z.boolean().default(false),
   basePrice: z.number().int().positive(),
@@ -72,6 +79,7 @@ shopRouter.get('/items', asyncHandler(async (req, res) => {
   const items = await prisma.item.findMany({
     where: { shopId: shop.id, deletedAt: null },
     orderBy: { createdAt: 'desc' },
+    include: { shop: { select: { id: true, name: true, address: true, area: { select: { id: true, name: true } } } } },
   });
   ok(res, items);
 }));
@@ -254,7 +262,11 @@ shopRouter.get('/reservations', asyncHandler(async (req, res) => {
   const rows = await prisma.reservation.findMany({
     where: { shopId: shop.id },
     orderBy: { createdAt: 'desc' },
-    include: { item: { select: { name: true } }, customer: { select: { name: true, phone: true } } },
+    include: {
+      item: { select: { id: true, name: true, closesAt: true } },
+      customer: { select: { name: true, phone: true } },
+      shop: { select: { id: true, name: true, address: true, area: { select: { name: true } } } },
+    },
   });
   ok(res, rows.map(({ codeHash: _h, codeEncrypted: _e, ...r }) => r));
 }));
@@ -265,7 +277,10 @@ shopRouter.get('/donations', asyncHandler(async (req, res) => {
   const rows = await prisma.donation.findMany({
     where: { item: { shopId: shop.id } },
     orderBy: { createdAt: 'desc' },
-    include: { item: { select: { name: true } }, charity: { select: { name: true, address: true } } },
+    include: {
+      item: { select: { name: true, shop: { select: { id: true, name: true, address: true, area: { select: { name: true } } } } } },
+      charity: { select: { id: true, name: true, address: true } },
+    },
   });
   ok(res, rows);
 }));
@@ -290,7 +305,7 @@ shopRouter.post('/pickup/verify', validate(verifySchema), asyncHandler(async (re
     fail(res, 404, 'INVALID_CODE', 'Invalid or expired pickup code');
     return;
   }
-  ok(res, { id: r.id, itemName: r.item.name, customerName: r.customer.name, qty: r.qty, totalCash: r.qty * r.unitPrice, expiresAt: r.expiresAt });
+  ok(res, { id: r.id, itemId: r.itemId, itemName: r.item.name, customerId: r.customerId, customerName: r.customer.name, qty: r.qty, unitPrice: r.unitPrice, totalCash: r.qty * r.unitPrice, expiresAt: r.expiresAt });
 }));
 
 shopRouter.post('/pickup/confirm', validate(confirmSchema), asyncHandler(async (req, res) => {
@@ -357,6 +372,75 @@ shopRouter.post('/reservations/:id/report', validate(z.object({ note: z.string()
     data: { reporterId: req.user!.id, reservationId: r.id, type: ReportType.customer_behavior, note: req.body.note },
   });
   ok(res, report, 201);
+}));
+
+shopRouter.post('/donations', validate(z.object({
+  itemId: z.string().min(1),
+  qty: z.number().int().min(1).max(500),
+  safeUntil: z.string().datetime().optional(),
+}).strict()), asyncHandler(async (req, res) => {
+  const shop = await getMyShop(req.user!.id);
+  if (!shop) { fail(res, 404, 'NOT_FOUND', 'Shop not found'); return; }
+  if (shop.status !== OrgStatus.approved) {
+    fail(res, 403, 'SHOP_NOT_APPROVED', 'অনুমোদনের অপেক্ষায়—এখন অনুদান তৈরি করা যাবে না');
+    return;
+  }
+  const item = await prisma.item.findFirst({
+    where: { id: req.body.itemId, shopId: shop.id, deletedAt: null },
+    include: { donations: { select: { charityId: true } } },
+  });
+  if (!item || item.qty < req.body.qty) {
+    fail(res, 409, 'OUT_OF_STOCK', 'স্টক পর্যাপ্ত নয়');
+    return;
+  }
+  if (item.donationState === 'open') {
+    fail(res, 409, 'DONATION_ALREADY_OPEN', 'এই খাবারের জন্য ইতিমধ্যে একটি অনুদান অফার চালু আছে');
+    return;
+  }
+  const now = new Date();
+  const collectBy = req.body.safeUntil ? new Date(req.body.safeUntil) : item.safeUntil;
+  if (collectBy <= now) {
+    fail(res, 400, 'VALIDATION_ERROR', 'নিরাপদ সময় ভবিষ্যতের হতে হবে');
+    return;
+  }
+
+  const offeredIds = item.donations.map((d) => d.charityId);
+  const charities = await prisma.charity.findMany({
+    where: { status: OrgStatus.approved, areaId: shop.areaId, id: { notIn: offeredIds } },
+    include: {
+      _count: {
+        select: { donations: { where: { status: { in: [DonationStatus.accepted, DonationStatus.collected] } } } },
+      },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+  charities.sort((a, b) => a._count.donations - b._count.donations || a.createdAt.getTime() - b.createdAt.getTime());
+  const nextCharity = charities[0];
+  if (!nextCharity) {
+    fail(res, 409, 'NO_CHARITY_AVAILABLE', 'আপনার এলাকায় বর্তমানে কোনো অনুমোদিত এনজিও নেই');
+    return;
+  }
+
+  const respondBy = new Date(Math.min(now.getTime() + 30 * 60_000, collectBy.getTime()));
+  const created = await prisma.$transaction(async (tx) => {
+    const don = await tx.donation.create({
+      data: {
+        itemId: item.id,
+        charityId: nextCharity.id,
+        qty: req.body.qty,
+        status: DonationStatus.pending,
+        respondBy,
+        collectBy,
+      },
+      include: { item: { select: { name: true } }, charity: { select: { name: true, address: true } } },
+    });
+    await tx.item.update({
+      where: { id: item.id },
+      data: { donationState: 'open', qty: { decrement: req.body.qty } },
+    });
+    return don;
+  });
+  ok(res, created, 201);
 }));
 
 shopRouter.post('/donations/:id/collected', asyncHandler(async (req, res) => {

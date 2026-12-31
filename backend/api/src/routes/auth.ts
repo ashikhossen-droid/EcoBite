@@ -3,7 +3,7 @@ import bcrypt from 'bcrypt';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { prisma, Role, UserStatus, OrgStatus } from '@ecobite/db';
-import { asyncHandler, fail, generateOtp, hashIp, hmacHash, normalizeDigits, ok, validate } from '../lib/core.js';
+import { asyncHandler, fail, generateOtp, hashIp, hmacHash, normalizeDigits, ok, resolveAreaId, validate } from '../lib/core.js';
 import { sendMail } from '../lib/mail.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
 
@@ -30,6 +30,7 @@ const registerSchema = z.object({
   password: z.string().min(8).max(100),
   role: z.enum(['customer', 'shop', 'charity']),
   areaId: z.string().min(1).optional(),
+  area: z.string().min(1).optional(),
   orgName: z.string().min(2).max(100).optional(),
   address: z.string().min(3).max(200).optional(),
   registrationNo: z.string().min(2).max(60).optional(),
@@ -47,6 +48,7 @@ const otpSchema = z.object({
 const updateMeSchema = z.object({
   name: z.string().min(2).max(80).optional(),
   areaId: z.string().min(1).optional(),
+  area: z.string().min(1).optional(),
 }).strict();
 
 async function issueOtp(userId: string, email: string) {
@@ -57,10 +59,12 @@ async function issueOtp(userId: string, email: string) {
 }
 
 authRouter.post('/register', registerLimiter, validate(registerSchema), asyncHandler(async (req, res) => {
-  const { name, email, phone, password, role, areaId, orgName, address, registrationNo } = req.body;
+  const { name, email, phone, password, role, areaId: rawAreaId, area, orgName, address, registrationNo } = req.body;
+  const resolvedAreaId = await resolveAreaId(rawAreaId || area);
+  const effectiveOrgName = (orgName || name).trim();
 
-  if ((role === 'shop' || role === 'charity') && (!orgName || !address || !areaId)) {
-    fail(res, 400, 'VALIDATION_ERROR', 'orgName, address, and areaId are required for shop/charity');
+  if ((role === 'shop' || role === 'charity') && (!effectiveOrgName || !address || !resolvedAreaId)) {
+    fail(res, 400, 'VALIDATION_ERROR', 'orgName, address, and valid area are required for shop/charity');
     return;
   }
   if (role === 'charity' && !registrationNo) {
@@ -82,29 +86,51 @@ authRouter.post('/register', registerLimiter, validate(registerSchema), asyncHan
 
   const user = await prisma.$transaction(async (tx) => {
     const created = await tx.user.create({
-      data: { name, email: email.toLowerCase(), phone, passwordHash, role: role as Role, areaId },
-      select: { id: true, name: true, email: true, phone: true, role: true, status: true, areaId: true, emailVerifiedAt: true },
+      data: { name, email: email.toLowerCase(), phone, passwordHash, role: role as Role, areaId: resolvedAreaId },
+      select: {
+        id: true, name: true, email: true, phone: true, role: true, status: true,
+        areaId: true, emailVerifiedAt: true, createdAt: true,
+        area: { select: { id: true, name: true } },
+      },
     });
     if (role === 'shop') {
       await tx.shop.create({
-        data: { ownerId: created.id, name: orgName!, address: address!, phone, areaId: areaId!, status: OrgStatus.pending },
+        data: { ownerId: created.id, name: effectiveOrgName, address: address!, phone, areaId: resolvedAreaId!, status: OrgStatus.pending },
       });
     } else if (role === 'charity') {
       await tx.charity.create({
-        data: { userId: created.id, name: orgName!, registrationNo: registrationNo!, address: address!, areaId: areaId!, status: OrgStatus.pending },
+        data: { userId: created.id, name: effectiveOrgName, registrationNo: registrationNo!, address: address!, areaId: resolvedAreaId!, status: OrgStatus.pending },
       });
     }
     await tx.abuseEvent.create({ data: { userId: created.id, ipHash, type: 'register' } });
     return created;
   });
 
+  const fullUser = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: {
+      id: true, name: true, email: true, phone: true, role: true, status: true,
+      areaId: true, emailVerifiedAt: true, createdAt: true,
+      area: { select: { id: true, name: true } },
+      shop: { select: { id: true, name: true, address: true, status: true, area: { select: { id: true, name: true } } } },
+      charity: { select: { id: true, name: true, address: true, registrationNo: true, status: true, area: { select: { id: true, name: true } } } },
+    },
+  });
+
   await issueOtp(user.id, user.email);
-  ok(res, { token: signToken(user.id), user }, 201);
+  ok(res, { token: signToken(user.id), user: fullUser ?? user }, 201);
 }));
 
 authRouter.post('/login', loginLimiter, validate(loginSchema), asyncHandler(async (req, res) => {
   const email = req.body.email.toLowerCase();
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await prisma.user.findUnique({
+    where: { email },
+    include: {
+      area: { select: { id: true, name: true } },
+      shop: { select: { id: true, name: true, address: true, status: true, area: { select: { id: true, name: true } } } },
+      charity: { select: { id: true, name: true, address: true, registrationNo: true, status: true, area: { select: { id: true, name: true } } } },
+    },
+  });
   if (!user || !(await bcrypt.compare(req.body.password, user.passwordHash))) {
     fail(res, 401, 'INVALID_CREDENTIALS', 'Invalid email or password');
     return;
@@ -177,18 +203,29 @@ authRouter.get('/me', requireAuth, asyncHandler(async (req, res) => {
     select: {
       id: true, name: true, email: true, phone: true, role: true, status: true,
       areaId: true, emailVerifiedAt: true, createdAt: true,
-      shop: { select: { id: true, name: true, status: true } },
-      charity: { select: { id: true, name: true, status: true } },
+      area: { select: { id: true, name: true } },
+      shop: { select: { id: true, name: true, address: true, status: true, area: { select: { id: true, name: true } } } },
+      charity: { select: { id: true, name: true, address: true, registrationNo: true, status: true, area: { select: { id: true, name: true } } } },
     },
   });
   ok(res, user);
 }));
 
 authRouter.patch('/me', requireAuth, validate(updateMeSchema), asyncHandler(async (req, res) => {
+  const areaId = req.body.areaId || req.body.area ? await resolveAreaId(req.body.areaId || req.body.area) : undefined;
   const updated = await prisma.user.update({
     where: { id: req.user!.id },
-    data: req.body,
-    select: { id: true, name: true, email: true, phone: true, role: true, areaId: true, emailVerifiedAt: true },
+    data: {
+      ...(req.body.name ? { name: req.body.name } : {}),
+      ...(areaId ? { areaId } : {}),
+    },
+    select: {
+      id: true, name: true, email: true, phone: true, role: true, status: true,
+      areaId: true, emailVerifiedAt: true, createdAt: true,
+      area: { select: { id: true, name: true } },
+      shop: { select: { id: true, name: true, address: true, status: true, area: { select: { id: true, name: true } } } },
+      charity: { select: { id: true, name: true, address: true, registrationNo: true, status: true, area: { select: { id: true, name: true } } } },
+    },
   });
   ok(res, updated);
 }));

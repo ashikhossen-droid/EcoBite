@@ -24,7 +24,13 @@ adminRouter.get('/users', asyncHandler(async (_req, res) => {
   const users = await prisma.user.findMany({
     orderBy: { createdAt: 'desc' },
     take: 100,
-    select: { id: true, name: true, email: true, phone: true, role: true, status: true, areaId: true, emailVerifiedAt: true, createdAt: true },
+    select: {
+      id: true, name: true, email: true, phone: true, role: true, status: true,
+      areaId: true, emailVerifiedAt: true, createdAt: true,
+      area: { select: { id: true, name: true } },
+      shop: { select: { id: true, name: true, address: true, status: true } },
+      charity: { select: { id: true, name: true, address: true, status: true } },
+    },
   });
   ok(res, users);
 }));
@@ -46,7 +52,11 @@ adminRouter.get('/reservations', asyncHandler(async (_req, res) => {
   const rows = await prisma.reservation.findMany({
     orderBy: { createdAt: 'desc' },
     take: 100,
-    include: { item: { select: { name: true } }, shop: { select: { name: true } }, customer: { select: { name: true } } },
+    include: {
+      item: { select: { id: true, name: true, closesAt: true } },
+      shop: { select: { id: true, name: true, address: true, area: { select: { name: true } } } },
+      customer: { select: { name: true } },
+    },
   });
   ok(res, rows.map(({ codeHash: _h, codeEncrypted: _e, ...r }) => r));
 }));
@@ -55,7 +65,16 @@ adminRouter.get('/donations', asyncHandler(async (_req, res) => {
   const rows = await prisma.donation.findMany({
     orderBy: { createdAt: 'desc' },
     take: 100,
-    include: { item: { select: { name: true } }, charity: { select: { name: true } } },
+    include: { item: { select: { name: true, shop: { select: { id: true, name: true, address: true, area: { select: { name: true } } } } } }, charity: { select: { id: true, name: true } } },
+  });
+  ok(res, rows);
+}));
+
+adminRouter.get('/pricing-logs', asyncHandler(async (_req, res) => {
+  const rows = await prisma.pricingLog.findMany({
+    orderBy: { changedAt: 'desc' },
+    take: 100,
+    include: { item: { select: { id: true, name: true, shop: { select: { name: true } } } } },
   });
   ok(res, rows);
 }));

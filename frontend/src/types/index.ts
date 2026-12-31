@@ -34,6 +34,9 @@ export interface User {
   role: UserRole;
   area: Area;
   address?: string;
+  orgId?: string;
+  registrationNo?: string;
+  emailVerified?: boolean;
   verified: boolean;
   status: UserStatus;
   createdAt: string;
@@ -52,6 +55,8 @@ export interface RegisterPayload {
   role: Exclude<UserRole, 'ADMIN'>;
   area: Area;
   address?: string;
+  orgName?: string;
+  registrationNo?: string;
 }
 
 export interface LoginPayload {
@@ -77,6 +82,11 @@ export interface FoodItem {
   allergens?: string[];
   dietaryTags?: DietaryTag[];
   isSurpriseBag?: boolean;
+  madeAt?: string;
+  safeUntil?: string;
+  shopPhone?: string;
+  priceAvailable?: boolean;
+  priceSchedule?: { discount: number; price: number; at: string }[];
   originalPrice: number;
   minPrice: number;
   currentPrice: number;
@@ -104,6 +114,9 @@ export interface FoodFormPayload {
   area: Area;
   imageUrl?: string;
   isSurpriseBag?: boolean;
+  allergens?: string[];
+  madeAt?: string;
+  safeUntil?: string;
 }
 
 export interface PricingLog {

@@ -62,6 +62,7 @@ export default function RegisterPage() {
   const [phone, setPhone] = useState('');
   const [area, setArea] = useState<Area>(AREAS[0]);
   const [address, setAddress] = useState('');
+  const [registrationNo, setRegistrationNo] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -79,6 +80,16 @@ export default function RegisterPage() {
       password,
       confirmPassword,
     });
+    if (role !== 'CUSTOMER' && address.trim().length < 3) {
+      errors.address = isBn
+        ? 'সঠিক পিকআপ ঠিকানা দিন (কমপক্ষে ৩ অক্ষর)।'
+        : 'Enter a valid pickup address (at least 3 characters).';
+    }
+    if (role === 'NGO' && registrationNo.trim().length < 2) {
+      errors.registrationNo = isBn
+        ? 'এনজিও রেজিস্ট্রেশন নম্বর দিন।'
+        : 'Enter your NGO registration number.';
+    }
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
 
@@ -92,6 +103,8 @@ export default function RegisterPage() {
         role,
         area,
         address: address.trim() || undefined,
+        orgName: role !== 'CUSTOMER' ? name.trim() : undefined,
+        registrationNo: role === 'NGO' ? registrationNo.trim() : undefined,
       });
       toast.success(isBn ? 'অ্যাকাউন্ট তৈরি হয়েছে!' : 'Account created successfully!');
       navigate(getDashboardPathForRole(created.role), { replace: true });
@@ -266,20 +279,54 @@ export default function RegisterPage() {
           </div>
 
           {role !== 'CUSTOMER' && (
-            <div>
-              <label htmlFor="reg-address" className="mb-1 block text-sm font-semibold text-dark-text">
-                {isBn ? 'পিকআপ ঠিকানা' : 'Pickup Address'}
-              </label>
-              <input
-                id="reg-address"
-                type="text"
-                value={address}
-                onChange={(e) => {
-                  setAddress(e.target.value);
-                }}
-                placeholder={isBn ? 'রোড, ব্লক, এলাকা' : 'Street, block, landmark'}
-                className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-dark-text"
-              />
+            <div className={`grid grid-cols-1 gap-4 ${role === 'NGO' ? 'sm:grid-cols-2' : ''}`}>
+              <div>
+                <label
+                  htmlFor="reg-address"
+                  className="mb-1 block text-sm font-semibold text-dark-text"
+                >
+                  {isBn ? 'পিকআপ ঠিকানা' : 'Pickup Address'}
+                </label>
+                <input
+                  id="reg-address"
+                  type="text"
+                  value={address}
+                  onChange={(e) => {
+                    setAddress(e.target.value);
+                  }}
+                  placeholder={isBn ? 'রোড, ব্লক, এলাকা' : 'Street, block, landmark'}
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-dark-text"
+                />
+                {fieldErrors.address && (
+                  <p className="mt-1 text-xs font-medium text-red-700">{fieldErrors.address}</p>
+                )}
+              </div>
+
+              {role === 'NGO' && (
+                <div>
+                  <label
+                    htmlFor="reg-regno"
+                    className="mb-1 block text-sm font-semibold text-dark-text"
+                  >
+                    {isBn ? 'এনজিও রেজিস্ট্রেশন নম্বর' : 'NGO Registration No.'}
+                  </label>
+                  <input
+                    id="reg-regno"
+                    type="text"
+                    value={registrationNo}
+                    onChange={(e) => {
+                      setRegistrationNo(e.target.value);
+                    }}
+                    placeholder="REG-DH-2026"
+                    className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-dark-text"
+                  />
+                  {fieldErrors.registrationNo && (
+                    <p className="mt-1 text-xs font-medium text-red-700">
+                      {fieldErrors.registrationNo}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

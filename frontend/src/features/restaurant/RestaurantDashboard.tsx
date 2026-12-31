@@ -250,11 +250,11 @@ export default function RestaurantDashboard() {
 
   const handleVerifyPickup = async (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = pickupCodeInput.trim();
-    if (!/^\d{6}$/.test(clean)) {
+    const clean = toAsciiDigits(pickupCodeInput).trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(clean)) {
       setVerifyFeedback({
         type: 'error',
-        message: isBn ? 'সঠিক ৬ সংখ্যার পিকআপ কোড দিন।' : 'Enter a valid 6-digit pickup code.',
+        message: isBn ? 'সঠিক ৬ অক্ষরের পিকআপ কোড দিন।' : 'Enter a valid 6-character pickup code.',
       });
       return;
     }
@@ -612,14 +612,18 @@ export default function RestaurantDashboard() {
                 <input
                   id="pickup-verify-input"
                   type="text"
-                  inputMode="numeric"
                   maxLength={6}
                   value={pickupCodeInput}
                   onChange={(e) => {
-                    setPickupCodeInput(toAsciiDigits(e.target.value).replace(/\D/g, '').slice(0, 6));
+                    setPickupCodeInput(
+                      toAsciiDigits(e.target.value)
+                        .toUpperCase()
+                        .replace(/[^A-Z0-9]/g, '')
+                        .slice(0, 6)
+                    );
                   }}
-                  placeholder={isBn ? '৬ সংখ্যার কোড' : '6-digit code'}
-                  className="h-11 w-full rounded-lg border border-slate-200 bg-soft-bg px-4 text-center font-mono text-lg font-bold tracking-[0.2em] text-dark-text sm:w-48"
+                  placeholder={isBn ? '৬ অক্ষরের কোড' : '6-char code'}
+                  className="h-11 w-full rounded-lg border border-slate-200 bg-soft-bg px-4 text-center font-mono text-lg font-bold tracking-[0.2em] text-dark-text uppercase sm:w-48"
                 />
                 <button
                   type="submit"

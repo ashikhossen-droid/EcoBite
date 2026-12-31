@@ -5,6 +5,27 @@ const TOKEN_STORAGE_KEY = 'ecobite_auth_token';
 
 let memoryToken: string | null = null;
 let unauthorizedHandler: (() => void) | null = null;
+let serverOffsetMs = 0;
+
+export interface ApiEnvelope<T> {
+  data: T;
+  meta?: {
+    serverTime?: string;
+    page?: number;
+    limit?: number;
+    total?: number;
+  };
+}
+
+interface BackendErrorPayload {
+  message?: string;
+  errors?: Record<string, string>;
+  error?: {
+    code?: string;
+    message?: string;
+    fields?: Record<string, string | string[]>;
+  };
+}
 
 export class ApiServiceError extends Error {
   status: number;
@@ -16,6 +37,27 @@ export class ApiServiceError extends Error {
     this.status = status;
     this.errors = errors;
   }
+}
+
+export function getServerNowMs(): number {
+  return Date.now() + serverOffsetMs;
+}
+
+export function syncServerTime(serverTime?: string): void {
+  if (!serverTime) return;
+  const parsed = new Date(serverTime).getTime();
+  if (!Number.isNaN(parsed)) {
+    serverOffsetMs = parsed - Date.now();
+  }
+}
+
+export function unwrapApi<T>(payload: T | ApiEnvelope<T>): T {
+  if (payload && typeof payload === 'object' && 'data' in payload) {
+    const env = payload;
+    syncServerTime(env.meta?.serverTime);
+    return env.data;
+  }
+  return payload;
 }
 
 export function getStoredToken(): string | null {
@@ -49,7 +91,7 @@ export function registerUnauthorizedHandler(handler: (() => void) | null): void 
 }
 
 export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1',
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:4000/api/v1',
   headers: {
     'Content-Type': 'application/json',
   },
@@ -64,9 +106,20 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+function normalizeFieldErrors(
+  rawFields?: Record<string, string | string[]>
+): Record<string, string> | undefined {
+  if (!rawFields) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(rawFields)) {
+    out[k] = Array.isArray(v) ? (v[0] ?? '') : v;
+  }
+  return out;
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<ApiErrorBody>) => {
+  (error: AxiosError<BackendErrorPayload & ApiErrorBody>) => {
     if (!error.response) {
       return Promise.reject(
         new ApiServiceError(0, 'Unable to reach the server. Please check your connection.')
@@ -74,14 +127,16 @@ apiClient.interceptors.response.use(
     }
 
     const { status, data } = error.response;
-    const message = data.message || getDefaultMessageForStatus(status);
+    const message =
+      data.error?.message || data.message || getDefaultMessageForStatus(status);
+    const fields = data.errors ?? normalizeFieldErrors(data.error?.fields);
 
     if (status === 401) {
       setStoredToken(null);
       unauthorizedHandler?.();
     }
 
-    return Promise.reject(new ApiServiceError(status, message, data.errors));
+    return Promise.reject(new ApiServiceError(status, message, fields));
   }
 );
 

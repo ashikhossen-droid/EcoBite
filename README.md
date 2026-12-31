@@ -42,10 +42,10 @@ Smart Surplus Food Marketplace & Dynamic Pricing Platform.
 
 ## Connecting Frontend & Backend Locally
 
-1. Run the backend server on `http://localhost:5000` exposing `/api/v1` endpoints matching [`frontend/API_CONTRACT.md`](./frontend/API_CONTRACT.md) and allowing CORS from `http://localhost:5173`.
+1. Run the backend services (`packages/db`, `pricing`, `api`, `worker`) inside `backend/` on `http://localhost:4000` exposing `/api/v1` endpoints (see [`backend/README.md`](./backend/README.md) and [`frontend/API_CONTRACT.md`](./frontend/API_CONTRACT.md)) with `CORS_ORIGIN=http://localhost:5173`.
 2. In `frontend/.env`, switch off mock mode:
    ```env
-   VITE_API_URL=http://localhost:5000/api/v1
+   VITE_API_URL=http://localhost:4000/api/v1
    VITE_USE_MOCK=false
    ```
 3. Start the frontend:

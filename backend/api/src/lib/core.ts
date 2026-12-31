@@ -1,6 +1,47 @@
 import crypto from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
 import type { ZodSchema } from 'zod';
+import { prisma } from '@ecobite/db';
+
+const AREA_EN_TO_BN: Record<string, string> = {
+  mirpur: 'মিরপুর',
+  pallabi: 'পল্লবী',
+  uttara: 'উত্তরা',
+  dhanmondi: 'ধানমন্ডি',
+  gulshan: 'গুলশান',
+  banani: 'বনানী',
+  mohammadpur: 'মোহাম্মদপুর',
+  bashundhara: 'বসুন্ধরা',
+  badda: 'বাড্ডা',
+  motijheel: 'মতিঝিল',
+};
+
+const CATEGORY_EN_TO_BN: Record<string, string> = {
+  'rice & biryani': 'ভাত ও বিরিয়ানি',
+  bakery: 'বেকারি',
+  'fast food': 'ফাস্ট ফুড',
+  snacks: 'স্ন্যাকস',
+  desserts: 'মিষ্টি',
+  beverages: 'পানীয়',
+  other: 'অন্যান্য',
+};
+
+export function normalizeCategory(input?: string): string {
+  const trimmed = (input || '').trim();
+  if (!trimmed) return '';
+  return CATEGORY_EN_TO_BN[trimmed.toLowerCase()] ?? trimmed;
+}
+
+export async function resolveAreaId(areaOrId?: string | null): Promise<string | undefined> {
+  const trimmed = (areaOrId || '').trim();
+  if (!trimmed) return undefined;
+  const bnName = AREA_EN_TO_BN[trimmed.toLowerCase()] ?? trimmed;
+  const area = await prisma.area.findFirst({
+    where: { OR: [{ id: trimmed }, { name: bnName }, { name: trimmed }] },
+    select: { id: true },
+  });
+  return area?.id;
+}
 
 const isProd = (process.env.NODE_ENV || 'development') === 'production';
 

@@ -36,8 +36,8 @@ EcoBite is a smart surplus food marketplace and dynamic pricing platform built w
 
 | Variable | Default | Description |
 |---|---|---|
-| `VITE_API_URL` | `http://localhost:5000/api/v1` | Base URL for the EcoBite REST API |
-| `VITE_USE_MOCK` | `true` | Set to `true` for local `localStorage` mock API, or `false` to call the live backend via Axios |
+| `VITE_API_URL` | `http://localhost:4000/api/v1` | Base URL for the EcoBite REST API |
+| `VITE_USE_MOCK` | `true` | Set to `true` for local `localStorage` mock API, or `false` to call the live backend (`../backend/`) via `backendAdapter.ts` |
 
 > **Security Note:** Never place secrets or private API keys in `VITE_` variables—anything prefixed with `VITE_` is embedded into the client bundle. Auth tokens are stored in `localStorage` (`ecobite_auth_token`) for session persistence across refreshes; ensure strict Content Security Policy (CSP) headers in production to mitigate XSS risk.
 

@@ -11,9 +11,12 @@ import { charityRouter } from './routes/charity.js';
 import { adminRouter } from './routes/admin.js';
 
 const app = express();
+const allowedOrigins = env.CORS_ORIGIN.split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 
 app.use(helmet());
-app.use(cors({ origin: env.CORS_ORIGIN }));
+app.use(cors({ origin: allowedOrigins.length <= 1 ? allowedOrigins[0] : allowedOrigins }));
 app.use(express.json());
 
 app.get('/api/v1/health', (_req, res) => {

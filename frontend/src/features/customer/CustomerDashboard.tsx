@@ -26,12 +26,13 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useReviews } from '../../context/ReviewsContext';
 import { useNow } from '../../hooks/useNow';
 import { ApiServiceError } from '../../services/api';
+import { isMockMode, resendEmailOtp, verifyEmailOtp } from '../../services/auth';
 import { getFoods } from '../../services/foods';
 import { cancelOrder, getMyOrders } from '../../services/orders';
 import { FoodItem, Order } from '../../types';
 import { getFoodTitle } from '../../utils/dishLocalization';
 import { formatBDT, formatDhakaDateTime } from '../../utils/format';
-import { formatDigits, translateArea } from '../../utils/i18n';
+import { formatDigits, toAsciiDigits, translateArea } from '../../utils/i18n';
 import { calculateDynamicPrice } from '../../utils/pricing';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { CountdownTimer } from '../../components/CountdownTimer';
@@ -43,7 +44,7 @@ import { Modal } from '../../components/Modal';
 import { StatusBadge } from '../../components/StatusBadge';
 
 export default function CustomerDashboard() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const { favoriteIds } = useFavorites();
   const { hasReviewed, submitReview } = useReviews();
   const { lang, isBn } = useLanguage();
@@ -72,6 +73,9 @@ export default function CustomerDashboard() {
   });
   const [altCollectorDraft, setAltCollectorDraft] = useState('');
   const [isCancelling, setIsCancelling] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [isResendingOtp, setIsResendingOtp] = useState(false);
 
   const firstNameToken =
     (user?.name ?? 'GUEST').trim().split(/\s+/)[0]?.replace(/[^a-zA-Z0-9]/g, '') || 'GUEST';
@@ -254,6 +258,98 @@ export default function CustomerDashboard() {
           </Link>
         </div>
       </div>
+
+      {/* Email OTP Verification Banner (live backend mode) */}
+      {!isMockMode() && user && user.emailVerified === false && (
+        <section
+          aria-label="Email Verification"
+          className="rounded-2xl border border-discount-gold bg-discount-gold/20 p-5 shadow-xs"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base font-bold text-dark-text">
+                {isBn ? 'রিজার্ভ করতে ইমেইল ভেরিফাই করুন' : 'Verify your email to reserve'}
+              </h2>
+              <p className="text-xs text-dark-text/80">
+                {isBn
+                  ? 'আপনার ইমেইলে পাঠানো ৬ সংখ্যার ওটিপি কোডটি লিখুন।'
+                  : 'Enter the 6-digit OTP sent to your email address.'}
+              </p>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const clean = toAsciiDigits(otpCode).replace(/\D/g, '');
+                if (clean.length !== 6 || isVerifyingOtp) return;
+                setIsVerifyingOtp(true);
+                void verifyEmailOtp(clean)
+                  .then(async () => {
+                    toast.success(isBn ? 'ইমেইল ভেরিফাই সম্পন্ন!' : 'Email verified!');
+                    setOtpCode('');
+                    await refreshUser();
+                  })
+                  .catch((err: unknown) => {
+                    toast.error(
+                      err instanceof ApiServiceError ? err.message : 'Invalid or expired OTP.'
+                    );
+                  })
+                  .finally(() => {
+                    setIsVerifyingOtp(false);
+                  });
+              }}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={otpCode}
+                onChange={(e) => {
+                  setOtpCode(toAsciiDigits(e.target.value).replace(/\D/g, '').slice(0, 6));
+                }}
+                placeholder="123456"
+                aria-label={isBn ? '৬ সংখ্যার ওটিপি' : '6-digit OTP'}
+                className="h-10 w-28 rounded-lg border border-slate-300 bg-white px-3 text-center font-mono text-sm font-bold text-dark-text"
+              />
+              <button
+                type="submit"
+                disabled={isVerifyingOtp || otpCode.length !== 6}
+                className="inline-flex min-h-[40px] items-center rounded-lg bg-primary-green px-4 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                {isVerifyingOtp
+                  ? isBn
+                    ? 'যাচাই হচ্ছে...'
+                    : 'Verifying...'
+                  : isBn
+                    ? 'ভেরিফাই'
+                    : 'Verify'}
+              </button>
+              <button
+                type="button"
+                disabled={isResendingOtp}
+                onClick={() => {
+                  setIsResendingOtp(true);
+                  void resendEmailOtp()
+                    .then(() => {
+                      toast.success(isBn ? 'নতুন ওটিপি পাঠানো হয়েছে।' : 'New OTP sent.');
+                    })
+                    .catch((err: unknown) => {
+                      toast.error(
+                        err instanceof ApiServiceError ? err.message : 'Please wait 60s before resending.'
+                      );
+                    })
+                    .finally(() => {
+                      setIsResendingOtp(false);
+                    });
+                }}
+                className="inline-flex min-h-[40px] items-center rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-dark-text disabled:opacity-50"
+              >
+                {isBn ? 'আবার পাঠান' : 'Resend OTP'}
+              </button>
+            </form>
+          </div>
+        </section>
+      )}
 
       {/* Personal Impact Wallet */}
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
