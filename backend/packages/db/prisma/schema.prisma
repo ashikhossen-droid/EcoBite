@@ -1,0 +1,354 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  customer
+  shop
+  charity
+  admin
+}
+
+enum UserStatus {
+  active
+  suspended
+}
+
+enum OrgStatus {
+  pending
+  approved
+  suspended
+}
+
+enum ItemStatus {
+  active
+  closed
+  deleted
+}
+
+enum DonationState {
+  none
+  open
+  collected
+  unclaimed
+}
+
+enum ReservationStatus {
+  reserved
+  picked_up
+  cancelled
+  expired
+}
+
+enum DonationStatus {
+  pending
+  accepted
+  rejected
+  timed_out
+  collected
+  unclaimed
+}
+
+enum StrikeType {
+  no_show
+  late_cancel
+  report_upheld
+}
+
+enum ReportType {
+  food_safety
+  shop_closed
+  customer_behavior
+}
+
+enum ReportStatus {
+  open
+  upheld
+  dismissed
+}
+
+model Area {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  createdAt DateTime  @default(now()) @map("created_at")
+  users     User[]
+  shops     Shop[]
+  charities Charity[]
+
+  @@map("areas")
+}
+
+model User {
+  id              String         @id @default(cuid())
+  name            String
+  email           String         @unique
+  phone           String         @unique
+  passwordHash    String         @map("password_hash")
+  role            Role
+  status          UserStatus     @default(active)
+  areaId          String?        @map("area_id")
+  emailVerifiedAt DateTime?      @map("email_verified_at")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  area            Area?          @relation(fields: [areaId], references: [id])
+  shop            Shop?
+  charity         Charity?
+  reservations    Reservation[]  @relation("CustomerReservations")
+  strikes         Strike[]       @relation("CustomerStrikes")
+  removedStrikes  Strike[]       @relation("RemovedByAdmin")
+  otps            EmailOtp[]
+  reportsFiled    Report[]       @relation("Reporter")
+  reportsResolved Report[]       @relation("Resolver")
+  favorites       Favorite[]
+  notifications   Notification[]
+  abuseEvents     AbuseEvent[]
+
+  @@index([role, status])
+  @@index([areaId])
+  @@map("users")
+}
+
+model Shop {
+  id           String        @id @default(cuid())
+  ownerId      String        @unique @map("owner_id")
+  name         String
+  address      String
+  phone        String
+  areaId       String        @map("area_id")
+  status       OrgStatus     @default(pending)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+
+  owner        User          @relation(fields: [ownerId], references: [id])
+  area         Area          @relation(fields: [areaId], references: [id])
+  items        Item[]
+  reservations Reservation[]
+  favorites    Favorite[]
+
+  @@index([status, areaId])
+  @@map("shops")
+}
+
+model Charity {
+  id             String     @id @default(cuid())
+  userId         String     @unique @map("user_id")
+  name           String
+  registrationNo String     @map("registration_no")
+  address        String
+  areaId         String     @map("area_id")
+  status         OrgStatus  @default(pending)
+  createdAt      DateTime   @default(now()) @map("created_at")
+  updatedAt      DateTime   @updatedAt @map("updated_at")
+
+  user           User       @relation(fields: [userId], references: [id])
+  area           Area       @relation(fields: [areaId], references: [id])
+  donations      Donation[]
+
+  @@index([status, areaId])
+  @@map("charities")
+}
+
+model Item {
+  id                 String        @id @default(cuid())
+  shopId             String        @map("shop_id")
+  name               String
+  description        String
+  category           String
+  imageUrl           String?       @map("image_url")
+  allergens          String[]
+  isSurpriseBag      Boolean       @default(false) @map("is_surprise_bag")
+  basePrice          Int           @map("base_price")
+  minPrice           Int           @map("min_price")
+  currentPrice       Int           @map("current_price")
+  discountPercentage Int           @default(0) @map("discount_percentage")
+  priceVerifiedAt    DateTime?     @map("price_verified_at")
+  nextChangeAt       DateTime?     @map("next_change_at")
+  initialQty         Int           @map("initial_qty")
+  qty                Int
+  madeAt             DateTime      @map("made_at")
+  safeUntil          DateTime      @map("safe_until")
+  closesAt           DateTime      @map("closes_at")
+  status             ItemStatus    @default(active)
+  donationState      DonationState @default(none) @map("donation_state")
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+  deletedAt          DateTime?     @map("deleted_at")
+
+  shop               Shop          @relation(fields: [shopId], references: [id])
+  reservations       Reservation[]
+  donations          Donation[]
+  pricingLogs        PricingLog[]
+
+  @@index([status, closesAt])
+  @@index([shopId, status])
+  @@map("items")
+}
+
+model Reservation {
+  id            String            @id @default(cuid())
+  itemId        String            @map("item_id")
+  shopId        String            @map("shop_id")
+  customerId    String            @map("customer_id")
+  qty           Int
+  unitPrice     Int               @map("unit_price")
+  codeHash      String            @map("code_hash")
+  codeEncrypted String            @map("code_encrypted")
+  status        ReservationStatus @default(reserved)
+  expiresAt     DateTime          @map("expires_at")
+  pickedUpAt    DateTime?         @map("picked_up_at")
+  cancelledAt   DateTime?         @map("cancelled_at")
+  cancelledBy   String?           @map("cancelled_by")
+  cancelReason  String?           @map("cancel_reason")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @updatedAt @map("updated_at")
+
+  item          Item              @relation(fields: [itemId], references: [id])
+  shop          Shop              @relation(fields: [shopId], references: [id])
+  customer      User              @relation("CustomerReservations", fields: [customerId], references: [id])
+  strikes       Strike[]
+  reports       Report[]
+
+  @@index([status, expiresAt])
+  @@index([customerId, status])
+  @@index([shopId, status])
+  @@map("reservations")
+}
+
+model Donation {
+  id          String         @id @default(cuid())
+  itemId      String         @map("item_id")
+  charityId   String         @map("charity_id")
+  qty         Int
+  status      DonationStatus @default(pending)
+  respondBy   DateTime       @map("respond_by")
+  collectBy   DateTime       @map("collect_by")
+  respondedAt DateTime?      @map("responded_at")
+  collectedAt DateTime?      @map("collected_at")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  item        Item           @relation(fields: [itemId], references: [id])
+  charity     Charity        @relation(fields: [charityId], references: [id])
+
+  @@unique([itemId, charityId])
+  @@index([status, respondBy])
+  @@index([charityId, status])
+  @@map("donations")
+}
+
+model PricingLog {
+  id                 String   @id @default(cuid())
+  itemId             String   @map("item_id")
+  oldPrice           Int      @map("old_price")
+  newPrice           Int      @map("new_price")
+  discountPercentage Int      @map("discount_percentage")
+  changedAt          DateTime @default(now()) @map("changed_at")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  item               Item     @relation(fields: [itemId], references: [id])
+
+  @@index([itemId, changedAt])
+  @@map("pricing_logs")
+}
+
+model Strike {
+  id            String     @id @default(cuid())
+  customerId    String     @map("customer_id")
+  reservationId String     @map("reservation_id")
+  type          StrikeType
+  points        Int
+  appealNote    String?    @map("appeal_note")
+  appealedAt    DateTime?  @map("appealed_at")
+  removedAt     DateTime?  @map("removed_at")
+  removedById   String?    @map("removed_by")
+  createdAt     DateTime   @default(now()) @map("created_at")
+
+  customer      User        @relation("CustomerStrikes", fields: [customerId], references: [id])
+  reservation   Reservation @relation(fields: [reservationId], references: [id])
+  removedBy     User?       @relation("RemovedByAdmin", fields: [removedById], references: [id])
+
+  @@unique([reservationId, type])
+  @@index([customerId, createdAt])
+  @@map("strikes")
+}
+
+model EmailOtp {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  codeHash  String    @map("code_hash")
+  attempts  Int       @default(0)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@map("email_otps")
+}
+
+model Report {
+  id            String       @id @default(cuid())
+  reporterId    String       @map("reporter_id")
+  reservationId String       @map("reservation_id")
+  type          ReportType
+  note          String
+  status        ReportStatus @default(open)
+  resolvedById  String?      @map("resolved_by")
+  createdAt     DateTime     @default(now()) @map("created_at")
+
+  reporter      User         @relation("Reporter", fields: [reporterId], references: [id])
+  reservation   Reservation  @relation(fields: [reservationId], references: [id])
+  resolvedBy    User?        @relation("Resolver", fields: [resolvedById], references: [id])
+
+  @@index([status])
+  @@map("reports")
+}
+
+model Favorite {
+  id         String   @id @default(cuid())
+  customerId String   @map("customer_id")
+  shopId     String   @map("shop_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  customer   User     @relation(fields: [customerId], references: [id])
+  shop       Shop     @relation(fields: [shopId], references: [id])
+
+  @@unique([customerId, shopId])
+  @@map("favorites")
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  title     String
+  body      String
+  link      String?
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model AbuseEvent {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  ipHash    String   @map("ip_hash")
+  type      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([ipHash, type, createdAt])
+  @@index([userId, type, createdAt])
+  @@map("abuse_events")
+}
