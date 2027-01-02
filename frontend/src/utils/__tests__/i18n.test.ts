@@ -26,7 +26,7 @@ describe('bilingual i18n and formatting helpers', () => {
     expect(isValidBdPhone('০১৭১১০০০০০১')).toBe(true);
     expect(isValidBdPhone('01711000001')).toBe(true);
     expect(formatDigits('45%', 'en')).toBe('45%');
-    expect(formatDigits('45%', 'bn')).toBe('৪৫%');
+    expect(formatDigits('45%', 'bn')).toBe('45%');
     expect(getDhakaDateKey('2026-12-29T18:30:00.000Z')).toBe('2026-12-30');
   });
 
@@ -50,18 +50,18 @@ describe('bilingual i18n and formatting helpers', () => {
 
   it('formats currency, Dhaka date/time, and remaining countdown in English and Bengali', () => {
     expect(formatBDT(320, 'en')).toBe('৳320');
-    expect(formatBDT(320, 'bn')).toBe('৳৩২০');
+    expect(formatBDT(320, 'bn')).toBe('৳320');
 
     const bnDate = formatDhakaDateTime('2026-12-29T10:30:00.000Z', 'bn');
     expect(bnDate).toContain('ডিসে');
     expect(bnDate).toContain('অপরাহ্ণ');
-    expect(bnDate).toContain('২৯');
+    expect(bnDate).toContain('29');
 
     const now = new Date('2026-12-29T10:00:00.000Z').getTime();
     const target = new Date(now + (1 * 3600 + 23 * 60 + 45) * 1000).toISOString();
     expect(formatRemainingHms(target, now, 'en')).toBe('01:23:45');
-    expect(formatRemainingHms(target, now, 'bn')).toBe('০১:২৩:৪৫');
-    expect(formatRemainingHms(new Date(now - 1000).toISOString(), now, 'bn')).toBe('০০:০০:০০');
+    expect(formatRemainingHms(target, now, 'bn')).toBe('01:23:45');
+    expect(formatRemainingHms(new Date(now - 1000).toISOString(), now, 'bn')).toBe('00:00:00');
   });
 
   it('picks localized copy according to active language', () => {

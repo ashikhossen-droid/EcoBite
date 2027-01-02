@@ -34,8 +34,6 @@ import {
   getFoodDescription,
   getFoodDetailsExtras,
   getFoodTitle,
-  translateAllergen,
-  translateDietaryTag,
 } from '../utils/dishLocalization';
 import { formatBDT, formatDhakaDateTime } from '../utils/format';
 import { formatDigits, translateArea, translateCategory, translateRole } from '../utils/i18n';
@@ -359,14 +357,6 @@ export default function FoodDetailsPage() {
                       ? `${formatDigits(food.quantity, lang)}টি ইউনিট বাকি`
                       : `${String(food.quantity)} portions remaining`}
                 </span>
-                {extras.dietaryTags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full bg-fresh-green/10 px-2.5 py-1 text-xs font-semibold text-primary-green"
-                  >
-                    {translateDietaryTag(tag, lang)}
-                  </span>
-                ))}
               </div>
 
               <h1 className="text-2xl font-bold text-dark-text sm:text-3xl">{displayTitle}</h1>
@@ -389,24 +379,13 @@ export default function FoodDetailsPage() {
               )}
 
               {extras.allergens.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200/80 bg-soft-bg px-3.5 py-2.5 text-xs text-dark-text">
-                  <span className="inline-flex items-center gap-1 font-bold text-dark-text/85">
-                    <ShieldAlert className="h-4 w-4 text-discount-gold" aria-hidden="true" />
-                    {isBn ? 'অ্যালার্জেন সতর্কতা:' : 'Allergens:'}
-                  </span>
-                  {extras.allergens.map((alg) => (
-                    <span
-                      key={alg}
-                      className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-semibold"
-                    >
-                      {translateAllergen(alg, lang)}
-                    </span>
-                  ))}
+                <div>
                   <Link
                     to="/support#food-safety"
-                    className="ml-auto text-[11px] font-bold text-primary-green hover:underline"
+                    className="inline-flex min-h-[38px] items-center gap-2 rounded-xl border border-slate-200/80 bg-soft-bg px-3.5 py-2 text-xs font-semibold text-primary-green transition hover:border-fresh-green hover:bg-fresh-green/10"
                   >
-                    {isBn ? 'খাদ্য নিরাপত্তা গাইড →' : 'Food Safety Guide →'}
+                    <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{isBn ? 'খাদ্য নিরাপত্তা গাইড ও উপাদান →' : 'Food Safety & Ingredients →'}</span>
                   </Link>
                 </div>
               )}

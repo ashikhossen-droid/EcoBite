@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
-export type ThemeMode = 'light' | 'cream' | 'dark';
+export type ThemeMode = 'light' | 'dark';
 
 const THEME_STORAGE_KEY = 'ecobite_theme_v1';
 
@@ -8,7 +8,7 @@ function readInitialTheme(): ThemeMode {
   try {
     if (typeof window !== 'undefined') {
       const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-      if (saved === 'light' || saved === 'cream' || saved === 'dark') {
+      if (saved === 'light' || saved === 'dark') {
         return saved;
       }
     }
@@ -45,7 +45,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const cycleTheme = useCallback(() => {
-    setThemeState((prev) => (prev === 'light' ? 'cream' : prev === 'cream' ? 'dark' : 'light'));
+    setThemeState((prev) => (prev === 'light' ? 'dark' : 'light'));
   }, []);
 
   return (

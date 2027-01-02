@@ -262,7 +262,7 @@ export function mapBackendItem(raw: BackendItem): FoodItem {
     name: raw.name,
     category: toFrontendCategory(raw.category),
     description: raw.description ?? '',
-    imageUrl: raw.imageUrl || '/images/foods/biryani-1.jpg',
+    imageUrl: raw.imageUrl || '/images/foods/rice-biryani-1.jpg',
     allergens: raw.allergens ?? [],
     isSurpriseBag: Boolean(raw.isSurpriseBag),
     madeAt: raw.madeAt,
