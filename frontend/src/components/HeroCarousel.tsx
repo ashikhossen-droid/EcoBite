@@ -1,16 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  Pause,
-  Play,
-  Sparkles,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
-import { formatBDT } from '../utils/format';
 import { formatDigits } from '../utils/i18n';
 
 interface PromoSlide {
@@ -37,12 +27,12 @@ const HERO_SLIDES: PromoSlide[] = [
   {
     id: 'slide-biryani',
     imageUrl: '/images/foods/rice-biryani-1.jpg',
-    badgeEn: 'Closing-Time Flash Deals',
-    badgeBn: 'বন্ধের আগের ফ্ল্যাশ ডিল',
-    titleEn: 'Hot Kacchi & Biryani up to 60% Off',
-    titleBn: 'গরম কাচ্চি ও বিরিয়ানিতে ৬০% পর্যন্ত ছাড়',
-    subtitleEn: 'Reserve before kitchen closing in Dhanmondi, Gulshan & Uttara.',
-    subtitleBn: 'ধানমন্ডি, গুলশান ও উত্তরার বিশ্বস্ত রেস্তোরাঁ থেকে নগদ পিকআপে সংগ্রহ করুন।',
+    badgeEn: 'Royal Flavors',
+    badgeBn: 'ঐতিহ্যবাহী স্বাদ',
+    titleEn: 'Steaming royal flavors, now within reach.',
+    titleBn: 'ধোঁয়া ওঠা স্বাদ, এখন হাতের নাগালে।',
+    subtitleEn: 'Reserve freshly cooked biryani from trusted Dhaka kitchens and pay cash at pickup.',
+    subtitleBn: 'সন্ধ্যার পর পছন্দের বিরিয়ানি রিজার্ভ করুন—দোকানে গিয়ে নগদ পরিশোধে সংগ্রহ করুন।',
     ctaEn: 'Explore Biryani',
     ctaBn: 'বিরিয়ানি দেখুন',
     to: '/marketplace?category=Rice%20%26%20Biryani',
@@ -56,12 +46,12 @@ const HERO_SLIDES: PromoSlide[] = [
   {
     id: 'slide-bakery',
     imageUrl: '/images/foods/bakery-1.jpg',
-    badgeEn: 'Surprise Pastry Bags',
-    badgeBn: 'সারপ্রাইজ বেকারি ব্যাগ',
-    titleEn: 'Fresh Croissants, Muffins & Cakes',
-    titleBn: 'সদ্য বেক করা ক্রসাঁ, মাফিন ও পেস্ট্রি ব্যাগ',
-    subtitleEn: 'Zero-waste bakery bundles packed fresh each evening at half price.',
-    subtitleBn: 'অর্ধেক দামে তাজা বেকারি বান্ডেল—দোকানে গিয়ে নগদ পরিশোধ করুন।',
+    badgeEn: 'Artisan Bakery',
+    badgeBn: 'তাজা বেকারি',
+    titleEn: 'Warm comfort in every golden bite.',
+    titleBn: 'তাজা বেক করা প্রতিটি কামড়ে আনন্দ।',
+    subtitleEn: 'Enjoy freshly baked croissants, muffins, and pastries before they go to waste.',
+    subtitleBn: 'সারাদিনের সেরা ক্রসাঁ, মাফিন ও পেস্ট্রি ব্যাগ—নষ্ট না হয়ে আপনার টেবিলে।',
     ctaEn: 'Browse Bakery',
     ctaBn: 'বেকারি দেখুন',
     to: '/marketplace?category=Bakery',
@@ -75,12 +65,12 @@ const HERO_SLIDES: PromoSlide[] = [
   {
     id: 'slide-desserts',
     imageUrl: '/images/foods/desserts-2.jpg',
-    badgeEn: 'Traditional Sweets',
-    badgeBn: 'ঐতিহ্যবাহী মিষ্টি ও ডেজার্ট',
-    titleEn: 'Mishti Doi, Roshmalai & Brownies',
-    titleBn: 'বগুড়ার মিষ্টি দই, রসমালাই ও ব্রাউনি',
-    subtitleEn: 'Save rich desserts before closing while supporting zero landfill waste.',
-    subtitleBn: 'অতিরিক্ত মিষ্টি নষ্ট হওয়া রোধ করুন সাশ্রয়ী মূল্যে।',
+    badgeEn: 'Sweet Heritage',
+    badgeBn: 'মিষ্টি মুহূর্ত',
+    titleEn: 'Sweet moments, smarter savings.',
+    titleBn: 'মিষ্টি মুহূর্তে, স্মার্ট সাশ্রয়।',
+    subtitleEn: 'From clay-pot Mishti Doi to creamy Roshmalai—rescued fresh every evening.',
+    subtitleBn: 'মাটির হাঁড়ির মিষ্টি দই থেকে রসমালাই—নিরাপদে সংগ্রহ করুন পছন্দের রেস্তোরাঁ থেকে।',
     ctaEn: 'See Desserts',
     ctaBn: 'মিষ্টি দেখুন',
     to: '/marketplace?category=Desserts',
@@ -94,12 +84,12 @@ const HERO_SLIDES: PromoSlide[] = [
   {
     id: 'slide-ngo',
     imageUrl: '/images/foods/snacks-1.jpg',
-    badgeEn: 'Zero-Waste Community',
-    badgeBn: 'শূন্য অপচয় কমিউনিটি',
-    titleEn: 'Unclaimed Food Goes to Verified NGOs',
-    titleBn: 'অবিক্রীত খাবার পৌঁছে যায় যাচাইকৃত এনজিওতে',
-    subtitleEn: 'Every neighborhood kitchen can donate safe leftovers within minutes.',
-    subtitleBn: 'প্রতিটি এলাকার রেস্তোরাঁ নিরাপদ উদ্বৃত্ত খাবার এনজিওতে দান করতে পারে।',
+    badgeEn: 'Zero Waste',
+    badgeBn: 'শূন্য অপচয়',
+    titleEn: 'Save food. Save money. Save the planet.',
+    titleBn: 'খাবার বাঁচান। টাকা বাঁচান। পৃথিবী বাঁচান।',
+    subtitleEn: 'Safe unsold meals reach verified NGOs—ensuring not a single meal goes to waste.',
+    subtitleBn: 'অবিক্রীত নিরাপদ খাবার পৌঁছে যায় যাচাইকৃত এনজিওর হাতে—একটিও দানা নষ্ট নয়।',
     ctaEn: 'How It Works',
     ctaBn: 'বিস্তারিত জানুন',
     to: '/about',
@@ -115,29 +105,15 @@ const HERO_SLIDES: PromoSlide[] = [
 export function HeroCarousel() {
   const { lang, isBn } = useLanguage();
   const [activeIndex, setActiveIndex] = useState(0);
-  const [userPaused, setUserPaused] = useState(false);
-  const [isHovered, setIsHovered] = useState(false);
-
-  const effectivePaused = userPaused || isHovered;
 
   useEffect(() => {
-    if (effectivePaused) return;
-    if (
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
-      return;
-    }
     const timer = window.setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % HERO_SLIDES.length);
     }, 4500);
     return () => {
       window.clearInterval(timer);
     };
-  }, [effectivePaused]);
-
-  const current = HERO_SLIDES[activeIndex];
+  }, []);
 
   const goPrev = () => {
     setActiveIndex((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
@@ -148,98 +124,75 @@ export function HeroCarousel() {
   };
 
   return (
-    <div
-      className="relative overflow-hidden rounded-3xl border border-fresh-green/20 bg-white shadow-md"
-      onMouseEnter={() => {
-        setIsHovered(true);
-      }}
-      onMouseLeave={() => {
-        setIsHovered(false);
-      }}
+    <section
+      className="group/hero relative w-full overflow-hidden bg-slate-950"
       aria-roledescription="carousel"
       aria-label={isBn ? 'বিশেষ অফার ক্যারোজেল' : 'Featured deals carousel'}
     >
-      <div className="relative h-[290px] w-full sm:h-[340px] lg:h-[380px]">
-        <img
-          src={current.imageUrl}
-          alt={isBn ? current.titleBn : current.titleEn}
-          className="h-full w-full object-cover transition duration-500"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/55 to-black/15" />
+      {/* Full-bleed clean responsive background images (100svh edge-to-edge) */}
+      <div className="relative min-h-[100svh] w-full">
+        {HERO_SLIDES.map((slide, idx) => (
+          <img
+            key={slide.id}
+            src={slide.imageUrl}
+            alt={isBn ? slide.titleBn : slide.titleEn}
+            className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-1000 ${
+              idx === activeIndex
+                ? 'ecobite-hero-zoom opacity-100'
+                : 'pointer-events-none opacity-0'
+            }`}
+          />
+        ))}
+        {/* Clean editorial gradient scrim (readable top bar + bottom text) */}
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/88 via-slate-950/35 to-slate-950/45" />
 
-        {/* Top Row: Discount Pill + Area & Play/Pause */}
-        <div className="absolute inset-x-3.5 top-3.5 flex items-center justify-between gap-2 sm:inset-x-6 sm:top-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full bg-discount-gold px-3 py-1 text-[11px] font-bold text-primary-green shadow-xs sm:px-3.5 sm:text-xs">
-              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-              {isBn ? current.discountTextBn : current.discountTextEn}
-            </span>
-            <span className="hidden items-center gap-1 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-white sm:inline-flex">
-              <Clock className="h-3.5 w-3.5 text-discount-gold" aria-hidden="true" />
-              {isBn ? current.areaBn : current.areaEn}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setUserPaused((prev) => !prev);
-            }}
-            aria-label={
-              userPaused
-                ? isBn
-                  ? 'স্লাইড চালু করুন'
-                  : 'Play carousel'
-                : isBn
-                  ? 'স্লাইড থামান'
-                  : 'Pause carousel'
-            }
-            aria-pressed={userPaused}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80"
-          >
-            {userPaused ? (
-              <Play className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Pause className="h-4 w-4" aria-hidden="true" />
-            )}
-          </button>
-        </div>
+        {/* Subtle side arrows visible only on hover (desktop) */}
+        <button
+          type="button"
+          onClick={goPrev}
+          aria-label={isBn ? 'আগের স্লাইড' : 'Previous slide'}
+          className="absolute top-1/2 left-4 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/30 text-white opacity-0 backdrop-blur-md transition hover:bg-black/55 group-hover/hero:opacity-100 md:inline-flex"
+        >
+          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={goNext}
+          aria-label={isBn ? 'পরের স্লাইড' : 'Next slide'}
+          className="absolute top-1/2 right-4 z-20 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/30 text-white opacity-0 backdrop-blur-md transition hover:bg-black/55 group-hover/hero:opacity-100 md:inline-flex"
+        >
+          <ChevronRight className="h-5 w-5" aria-hidden="true" />
+        </button>
 
-        {/* Slide Content */}
-        <div className="absolute inset-x-4 bottom-4 space-y-2 sm:inset-x-6 sm:bottom-6">
-          <p className="text-xs font-bold uppercase tracking-wider text-discount-gold">
-            {isBn ? current.badgeBn : current.badgeEn}
-          </p>
-          <h2 className="max-w-2xl text-xl font-bold leading-snug text-white sm:text-3xl">
-            {isBn ? current.titleBn : current.titleEn}
-          </h2>
-          <p className="line-clamp-2 max-w-xl text-xs text-white/90 sm:text-sm">
-            {isBn ? current.subtitleBn : current.subtitleEn}
-          </p>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div className="inline-flex items-baseline gap-2 rounded-lg bg-white px-3.5 py-1.5 shadow-xs">
-              <span className="text-lg font-bold text-primary-green">
-                {formatBDT(current.samplePrice, lang)}
-              </span>
-              <span className="text-xs text-dark-text/50 line-through">
-                {formatBDT(current.originalPrice, lang)}
-              </span>
-            </div>
-
-            <Link
-              to={current.to}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-fresh-green px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-fresh-green/90 sm:text-sm"
-            >
-              <span>{isBn ? current.ctaBn : current.ctaEn}</span>
-              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
+        {/* Smoothly Animated Per-Slide Dialogue */}
+        <div className="relative z-10 mx-auto flex min-h-[100svh] max-w-6xl flex-col justify-end px-4 pb-20 pt-24 sm:px-6 sm:pb-24">
+          <div className="relative min-h-[150px] max-w-2xl sm:min-h-[180px]">
+            {HERO_SLIDES.map((slide, idx) => (
+              <div
+                key={slide.id}
+                aria-hidden={idx !== activeIndex}
+                className={`space-y-4 transition-all duration-700 ease-out ${
+                  idx === activeIndex
+                    ? 'relative translate-y-0 opacity-100'
+                    : 'pointer-events-none absolute inset-x-0 bottom-0 translate-y-4 opacity-0'
+                }`}
+              >
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-400">
+                  {isBn ? slide.badgeBn : slide.badgeEn}
+                </p>
+                <h1 className="font-display-serif text-3xl font-bold leading-[1.2] tracking-tight text-white drop-shadow-sm sm:text-5xl lg:text-6xl">
+                  {isBn ? slide.titleBn : slide.titleEn}
+                </h1>
+                <p className="max-w-xl text-sm leading-relaxed text-white/90 sm:text-base lg:text-lg">
+                  {isBn ? slide.subtitleBn : slide.subtitleEn}
+                </p>
+              </div>
+            ))}
           </div>
         </div>
-      </div>
 
-      {/* Bottom Thumbnail Strip + Arrows */}
-      <div className="flex items-center justify-between gap-3 border-t border-slate-100 bg-white px-4 py-3">
-        <div className="flex items-center gap-2">
+        {/* Minimal Centered Slide Dots */}
+        <div className="absolute inset-x-0 bottom-6 z-10 flex items-center justify-center gap-2">
           {HERO_SLIDES.map((slide, idx) => (
             <button
               key={slide.id}
@@ -253,36 +206,15 @@ export function HeroCarousel() {
                   : `Go to slide ${String(idx + 1)}`
               }
               aria-current={idx === activeIndex}
-              className={`h-10 w-14 overflow-hidden rounded-lg border-2 transition sm:h-11 sm:w-16 ${
+              className={`h-1.5 rounded-full transition-all duration-300 ${
                 idx === activeIndex
-                  ? 'border-primary-green ring-2 ring-fresh-green/30'
-                  : 'border-transparent opacity-65 hover:opacity-100'
+                  ? 'w-7 bg-white'
+                  : 'w-1.5 bg-white/45 hover:bg-white/75'
               }`}
-            >
-              <img src={slide.imageUrl} alt="" className="h-full w-full object-cover" />
-            </button>
+            />
           ))}
         </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={goPrev}
-            aria-label={isBn ? 'আগের স্লাইড' : 'Previous slide'}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-soft-bg text-dark-text transition hover:border-fresh-green hover:text-primary-green"
-          >
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={goNext}
-            aria-label={isBn ? 'পরের স্লাইড' : 'Next slide'}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-soft-bg text-dark-text transition hover:border-fresh-green hover:text-primary-green"
-          >
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
       </div>
-    </div>
+    </section>
   );
 }

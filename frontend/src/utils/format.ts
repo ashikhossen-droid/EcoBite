@@ -1,5 +1,4 @@
 import { Language } from '../context/LanguageContext';
-import { toBengaliDigits } from './i18n';
 
 const MONTH_BN: Partial<Record<string, string>> = {
   Jan: 'জানু',
@@ -21,16 +20,14 @@ function localizeFormattedDateText(formatted: string): string {
     /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g,
     (month) => MONTH_BN[month] ?? month
   );
-  const withMeridiem = withMonth.replace(/\b(am|pm)\b/gi, (part) =>
+  return withMonth.replace(/\b(am|pm)\b/gi, (part) =>
     part.toLowerCase() === 'am' ? 'পূর্বাহ্ণ' : 'অপরাহ্ণ'
   );
-  return toBengaliDigits(withMeridiem);
 }
 
-export function formatBDT(amount: number, lang: Language = 'en'): string {
+export function formatBDT(amount: number, _lang: Language = 'en'): string {
   const rounded = Math.round(Number.isFinite(amount) ? amount : 0);
-  const formatted = rounded.toLocaleString('en-US');
-  return `৳${lang === 'bn' ? toBengaliDigits(formatted) : formatted}`;
+  return `৳${rounded.toLocaleString('en-US')}`;
 }
 
 export function formatDhakaDateTime(iso: string, lang: Language = 'en'): string {
@@ -63,17 +60,16 @@ export function formatDhakaTime(iso: string, lang: Language = 'en'): string {
 export function formatRemainingHms(
   targetIso: string,
   nowMs: number,
-  lang: Language = 'en'
+  _lang: Language = 'en'
 ): string {
   const targetMs = new Date(targetIso).getTime();
-  if (Number.isNaN(targetMs)) return lang === 'bn' ? '০০:০০:০০' : '00:00:00';
+  if (Number.isNaN(targetMs)) return '00:00:00';
   const remainingMs = Math.max(0, targetMs - nowMs);
-  if (remainingMs <= 0) return lang === 'bn' ? '০০:০০:০০' : '00:00:00';
+  if (remainingMs <= 0) return '00:00:00';
 
   const totalSeconds = Math.floor(remainingMs / 1000);
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
-  const text = [hours, minutes, seconds].map((n) => String(n).padStart(2, '0')).join(':');
-  return lang === 'bn' ? toBengaliDigits(text) : text;
+  return [hours, minutes, seconds].map((n) => String(n).padStart(2, '0')).join(':');
 }

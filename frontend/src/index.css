@@ -1,11 +1,12 @@
+@import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --color-primary-green: #123C2B;
-  --color-fresh-green: #16A36A;
-  --color-discount-gold: #F2AE38;
-  --color-dark-text: #243247;
-  --color-soft-bg: #F8FAF9;
+  --color-primary-green: #0C3B2E;
+  --color-fresh-green: #0E7C5B;
+  --color-discount-gold: #D97706;
+  --color-dark-text: #0F172A;
+  --color-soft-bg: #FFFFFF;
 }
 
 @layer base {
@@ -13,8 +14,33 @@
   body {
     background-color: var(--color-soft-bg);
     color: var(--color-dark-text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Nirmala UI", "Noto Sans Bengali", Roboto, Arial, sans-serif;
+    font-family: "Plus Jakarta Sans", "Hind Siliguri", "Noto Sans Bengali", sans-serif;
     overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3 {
+    letter-spacing: -0.02em;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Luxury soft elevation utility */
+  article {
+    box-shadow: 0 2px 12px -2px rgba(15, 61, 37, 0.05), 0 1px 3px rgba(15, 61, 37, 0.04);
+  }
+  article:hover {
+    box-shadow: 0 18px 36px -12px rgba(15, 61, 37, 0.14), 0 4px 12px -4px rgba(15, 61, 37, 0.08);
+  }
+
+  button, a {
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  button:active:not(:disabled) {
+    transform: scale(0.98);
   }
 
   *:focus-visible {
@@ -69,73 +95,95 @@
 }
 
 .font-display-serif {
-  font-family: "Noto Serif Bengali", "Playfair Display", Georgia, "Nirmala UI", serif;
+  font-family: "Hind Siliguri", "Plus Jakarta Sans", Georgia, serif;
 }
 
-/* Theme Modes: Light (default), Warm Organic Cream, Evening Dark */
-html[data-theme="cream"] {
-  --color-soft-bg: #FAF6EC;
+@keyframes ecobite-hero-zoom {
+  0% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1.07);
+  }
 }
 
-html[data-theme="cream"] body {
-  background-color: #FAF6EC;
+.ecobite-hero-zoom {
+  animation: ecobite-hero-zoom 6s ease-out forwards;
+  will-change: transform;
 }
 
+/* Theme Modes: Pure White (light) and Pitch Black (dark) */
 html[data-theme="dark"] {
-  --color-soft-bg: #0D1713;
-  --color-dark-text: #E6F0EB;
+  --color-soft-bg: #000000;
+  --color-dark-text: #F5F5F5;
   color-scheme: dark;
 }
 
 html[data-theme="dark"] body {
-  background-color: #0D1713;
-  color: #E6F0EB;
+  background-color: #000000;
+  color: #F5F5F5;
 }
 
+html[data-theme="dark"] header:not(.ecobite-nav-over-hero),
 html[data-theme="dark"] .bg-white,
 html[data-theme="dark"] .bg-white\/95,
-html[data-theme="dark"] .bg-white\/90 {
-  background-color: #16241E !important;
-  color: #E6F0EB;
+html[data-theme="dark"] .bg-white\/90,
+html[data-theme="dark"] .bg-white\/50 {
+  background-color: #0A0A0A !important;
+  color: #F5F5F5;
 }
 
 html[data-theme="dark"] .bg-soft-bg,
 html[data-theme="dark"] .bg-soft-bg\/60,
 html[data-theme="dark"] .bg-soft-bg\/70 {
-  background-color: #1D2E27 !important;
+  background-color: #111111 !important;
 }
 
 html[data-theme="dark"] .border-slate-200,
 html[data-theme="dark"] .border-slate-200\/80,
 html[data-theme="dark"] .border-slate-200\/85,
 html[data-theme="dark"] .border-slate-200\/90,
-html[data-theme="dark"] .border-slate-100 {
-  border-color: #2A3F36 !important;
+html[data-theme="dark"] .border-slate-100,
+html[data-theme="dark"] .border-slate-900\/10 {
+  border-color: #262626 !important;
 }
 
 html[data-theme="dark"] .text-primary-green {
-  color: #4ADE80;
+  color: #F5C542;
 }
 
 html[data-theme="dark"] .bg-primary-green,
 html[data-theme="dark"] .bg-primary-green .text-primary-green {
-  background-color: #123C2B;
+  background-color: #161616;
 }
 
 html[data-theme="dark"] .bg-discount-gold {
-  color: #123C2B !important;
+  color: #000000 !important;
 }
 
 html[data-theme="dark"] .bg-primary-green .text-discount-gold {
-  color: #F2AE38;
+  color: #F5C542;
 }
 
 html[data-theme="dark"] input,
 html[data-theme="dark"] select,
 html[data-theme="dark"] textarea {
-  background-color: #101D18;
-  color: #E6F0EB;
-  border-color: #2F473D;
+  background-color: #0D0D0D;
+  color: #F5F5F5;
+  border-color: #2E2E2E;
+}
+
+/* Clean, hand-crafted Reserve Button across all 3 themes (no glow / no gradients) */
+html[data-theme="dark"] .ecobite-reserve-btn {
+  background: #D4A017 !important;
+  color: #0A0A0A !important;
+  border: none !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4) !important;
+}
+
+html[data-theme="dark"] .ecobite-reserve-btn:hover {
+  background: #C29112 !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5) !important;
 }
 
 @media print {

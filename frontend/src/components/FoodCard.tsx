@@ -4,22 +4,16 @@ import toast from 'react-hot-toast';
 import {
   ArrowRight,
   Heart,
-  MapPin,
-  Package,
   Sparkles,
-  Store,
-  TrendingDown,
-  Zap,
 } from 'lucide-react';
 import { useFavorites } from '../context/FavoritesContext';
 import { useLanguage } from '../context/LanguageContext';
-import { getFoodDetailsExtras, getFoodTitle, translateDietaryTag } from '../utils/dishLocalization';
-import { formatBDT, formatDhakaTime } from '../utils/format';
-import { formatDigits, translateArea, translateCategory } from '../utils/i18n';
+import { getFoodDetailsExtras, getFoodTitle } from '../utils/dishLocalization';
+import { formatBDT } from '../utils/format';
+import { formatDigits, translateArea } from '../utils/i18n';
 import { getNextPriceDrop } from '../utils/pricing';
 import { FoodCategory } from '../types';
 import { CountdownTimer } from './CountdownTimer';
-import { DiscountBadge } from './DiscountBadge';
 import { QuickReserveDrawer } from './QuickReserveDrawer';
 
 const LOCAL_FOOD_PLACEHOLDER =
@@ -73,11 +67,6 @@ export function FoodCard({ food, nowMs, to }: FoodCardProps) {
   });
 
   const savings = Math.max(0, food.originalPrice - food.currentPrice);
-  const discountPercent =
-    food.originalPrice > 0 && savings > 0
-      ? Math.round((savings / food.originalPrice) * 100)
-      : 0;
-
   const isSoldOut = food.quantityLeft <= 0;
   const isLowStock = food.quantityLeft > 0 && food.quantityLeft <= 2;
 
@@ -103,7 +92,7 @@ export function FoodCard({ food, nowMs, to }: FoodCardProps) {
 
   return (
     <>
-      <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-fresh-green/50 hover:shadow-md">
+      <article className="group flex h-full flex-col overflow-hidden rounded-3xl border border-primary-green/10 bg-white/95 backdrop-blur-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-fresh-green/40">
         <div className="relative aspect-[16/10] w-full overflow-hidden bg-soft-bg">
           {to ? (
             <Link to={to} className="block h-full w-full" aria-label={displayTitle}>
@@ -112,15 +101,9 @@ export function FoodCard({ food, nowMs, to }: FoodCardProps) {
           ) : (
             imageElement
           )}
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/25 to-transparent" />
 
-          <div className="pointer-events-none absolute top-3 left-3 flex flex-wrap gap-1.5">
-            <DiscountBadge discountPercent={discountPercent} />
-          </div>
-
-          <div className="absolute top-3 right-3 flex items-center gap-1.5">
-            <span className="rounded-full bg-white/95 px-2.5 py-1 text-xs font-medium text-dark-text shadow-xs">
-              {translateCategory(food.category, lang)}
-            </span>
+          <div className="absolute top-3 right-3">
             <button
               type="button"
               onClick={() => {
@@ -145,10 +128,10 @@ export function FoodCard({ food, nowMs, to }: FoodCardProps) {
                     : `Save ${displayTitle} to favorites`
               }
               aria-pressed={fav}
-              className={`inline-flex h-8 w-8 items-center justify-center rounded-full shadow-xs transition ${
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-full shadow-sm backdrop-blur-md transition ${
                 fav
                   ? 'bg-red-500 text-white hover:bg-red-600'
-                  : 'bg-white/95 text-dark-text/75 hover:bg-white hover:text-red-500'
+                  : 'bg-black/30 text-white hover:bg-black/50'
               }`}
             >
               <Heart className={`h-4 w-4 ${fav ? 'fill-current' : ''}`} aria-hidden="true" />
@@ -175,86 +158,56 @@ export function FoodCard({ food, nowMs, to }: FoodCardProps) {
           </div>
         </div>
 
-        <div className="flex flex-1 flex-col gap-2.5 p-4">
-          <h3 className="line-clamp-2 text-lg font-semibold leading-snug text-dark-text">
-            {to ? (
-              <Link to={to} className="hover:text-primary-green hover:underline">
-                {displayTitle}
-              </Link>
-            ) : (
-              displayTitle
-            )}
-          </h3>
-
-          <div className="space-y-1 text-sm text-dark-text/75">
-            <p className="flex items-center gap-1.5 truncate">
-              <Store className="h-4 w-4 shrink-0 text-fresh-green" aria-hidden="true" />
+        <div className="flex flex-1 flex-col gap-3 p-4">
+          {/* Row 1 & 2: Title + concise single-line shop & area */}
+          <div className="space-y-1">
+            <h3 className="line-clamp-1 text-base font-bold leading-snug text-dark-text sm:text-[17px]">
+              {to ? (
+                <Link to={to} className="transition hover:text-primary-green">
+                  {displayTitle}
+                </Link>
+              ) : (
+                displayTitle
+              )}
+            </h3>
+            <p className="truncate text-xs font-medium text-dark-text/60">
               {food.restaurantId ? (
                 <Link
                   to={`/restaurants/${food.restaurantId}`}
-                  className="truncate font-medium hover:text-primary-green hover:underline"
+                  className="hover:text-primary-green hover:underline"
                 >
                   {food.restaurantName}
                 </Link>
               ) : (
-                <span className="truncate">{food.restaurantName}</span>
+                food.restaurantName
               )}
-            </p>
-            <p className="flex items-center gap-1.5 truncate">
-              <MapPin className="h-4 w-4 shrink-0 text-dark-text/55" aria-hidden="true" />
-              <span className="truncate">{translateArea(food.area, lang)}</span>
+              <span className="mx-1.5 opacity-50">·</span>
+              {translateArea(food.area, lang)}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {extras.dietaryTags.slice(0, 2).map((tag) => (
-              <span
-                key={tag}
-                className="rounded-full border border-slate-200 bg-soft-bg px-2 py-0.5 text-[10px] font-semibold text-dark-text/85"
-              >
-                {translateDietaryTag(tag, lang)}
+          {/* Row 3: Clean price + stock */}
+          <div className="mt-auto flex items-baseline justify-between gap-2 pt-1">
+            <div className="flex items-baseline gap-2 tabular-nums">
+              <span className="text-2xl font-extrabold tracking-tight text-primary-green">
+                {formatBDT(food.currentPrice, lang)}
               </span>
-            ))}
-          </div>
-
-          {nextDrop && nextDropMin <= 90 && (
-            <p className="inline-flex items-center gap-1 rounded-md bg-discount-gold/15 px-2 py-1 text-[11px] font-semibold text-primary-green">
-              <TrendingDown className="h-3.5 w-3.5 shrink-0 text-fresh-green" aria-hidden="true" />
-              <span>
-                {isBn
-                  ? `আর ${formatDigits(nextDropMin, lang)} মি. পর ${formatBDT(nextDrop.nextPrice, lang)} হবে`
-                  : `Drops to ${formatBDT(nextDrop.nextPrice, lang)} in ${String(nextDropMin)}m`}
-              </span>
-            </p>
-          )}
-
-          <div className="mt-auto flex items-end justify-between gap-2 border-t border-slate-100 pt-3">
-            <div>
-              <div className="flex items-baseline gap-2">
-                <span className="text-xl font-bold text-primary-green">
-                  {formatBDT(food.currentPrice, lang)}
-                </span>
-                {savings > 0 && (
-                  <span className="text-sm font-medium text-dark-text/65 line-through">
-                    {formatBDT(food.originalPrice, lang)}
-                  </span>
-                )}
-              </div>
               {savings > 0 && (
-                <p className="text-xs font-semibold text-fresh-green">
-                  {isBn
-                    ? `সাশ্রয় ${formatBDT(savings, lang)}`
-                    : `Save ${formatBDT(savings, lang)}`}
-                </p>
+                <span className="text-sm font-medium text-dark-text/45 line-through">
+                  {formatBDT(food.originalPrice, lang)}
+                </span>
               )}
             </div>
 
             <span
-              className={`inline-flex items-center gap-1 text-xs font-semibold ${
-                isSoldOut ? 'text-red-700' : 'text-dark-text/80'
+              className={`text-xs font-semibold tabular-nums ${
+                isSoldOut
+                  ? 'text-red-600'
+                  : isLowStock
+                    ? 'text-amber-600'
+                    : 'text-dark-text/65'
               }`}
             >
-              <Package className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {isSoldOut
                 ? isBn
                   ? 'স্টক শেষ'
@@ -265,47 +218,42 @@ export function FoodCard({ food, nowMs, to }: FoodCardProps) {
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          {/* Row 4: Countdown + subtle next-drop hint */}
+          <div className="flex items-center justify-between gap-2">
             <CountdownTimer closingTime={food.closingTime} nowMs={nowMs} />
-            <span className="text-[11px] font-medium text-dark-text/60">
-              {isBn
-                ? `শেষ ${formatDhakaTime(food.closingTime, lang)}`
-                : `By ${formatDhakaTime(food.closingTime, lang)}`}
-            </span>
+            {nextDrop && nextDropMin <= 90 && (
+              <span className="text-[11px] font-semibold tabular-nums text-amber-600">
+                {isBn
+                  ? `${formatDigits(nextDropMin, lang)}মি. পর ${formatBDT(nextDrop.nextPrice, lang)}`
+                  : `${formatBDT(nextDrop.nextPrice, lang)} in ${String(nextDropMin)}m`}
+              </span>
+            )}
           </div>
 
+          {/* Row 5: Clean action bar */}
           {to && (
-            <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+            <div className="flex items-center justify-between gap-2.5 border-t border-slate-100 pt-3">
               {!isSoldOut ? (
                 <button
                   type="button"
                   onClick={() => {
                     setQuickOpen(true);
                   }}
-                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-fresh-green/12 px-3 text-xs font-bold text-primary-green transition hover:bg-fresh-green hover:text-white"
+                  className="ecobite-reserve-btn inline-flex min-h-[44px] flex-1 items-center justify-center rounded-lg bg-[#0C3B2E] px-5 text-[15px] font-semibold text-white shadow-sm transition-colors duration-150 hover:bg-[#092C22] active:bg-[#07211A]"
                 >
-                  <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{isBn ? 'দ্রুত রিজার্ভ' : 'Quick Reserve'}</span>
+                  {isBn ? 'রিজার্ভ করুন' : 'Reserve Now'}
                 </button>
               ) : (
-                <span className="text-xs font-medium text-dark-text/55">
-                  {isBn ? 'দোকানে গিয়ে নগদ দিন' : 'Cash on Pickup'}
+                <span className="text-xs font-medium text-dark-text/50">
+                  {isBn ? 'স্টক শেষ' : 'Unavailable'}
                 </span>
               )}
 
               <Link
                 to={to}
-                className="inline-flex min-h-[36px] items-center gap-1 text-xs font-semibold text-primary-green hover:underline"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-xl px-3 text-xs font-semibold text-dark-text/75 transition hover:bg-soft-bg hover:text-primary-green"
               >
-                <span>
-                  {isSoldOut
-                    ? isBn
-                      ? 'বিস্তারিত দেখুন'
-                      : 'View Details'
-                    : isBn
-                      ? 'বিস্তারিত'
-                      : 'Details'}
-                </span>
+                <span>{isBn ? 'বিস্তারিত' : 'Details'}</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             </div>

@@ -34,8 +34,8 @@ export function getDhakaDateKey(input: string | number | Date): string {
   }).format(date);
 }
 
-export function formatDigits(input: string | number, lang: Language): string {
-  return lang === 'bn' ? toBengaliDigits(input) : String(input);
+export function formatDigits(input: string | number, _lang?: Language): string {
+  return String(input);
 }
 
 const AREA_BN: Record<Area | 'All Areas', string> = {

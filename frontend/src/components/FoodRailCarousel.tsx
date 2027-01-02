@@ -1,6 +1,5 @@
-import { useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronLeft, ChevronRight, Flame } from 'lucide-react';
+import { ArrowRight, Flame } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { FoodItem } from '../types';
 import { calculateDynamicPrice } from '../utils/pricing';
@@ -13,19 +12,8 @@ interface FoodRailCarouselProps {
 
 export function FoodRailCarousel({ foods, nowMs }: FoodRailCarouselProps) {
   const { isBn } = useLanguage();
-  const railRef = useRef<HTMLDivElement | null>(null);
 
   if (foods.length === 0) return null;
-
-  const scrollByCard = (direction: 'left' | 'right') => {
-    const el = railRef.current;
-    if (!el) return;
-    const distance = Math.max(260, Math.round(el.clientWidth * 0.8));
-    el.scrollBy({
-      left: direction === 'left' ? -distance : distance,
-      behavior: 'smooth',
-    });
-  };
 
   return (
     <section className="space-y-4">
@@ -45,41 +33,16 @@ export function FoodRailCarousel({ foods, nowMs }: FoodRailCarouselProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              scrollByCard('left');
-            }}
-            aria-label={isBn ? 'বামে স্ক্রল করুন' : 'Scroll deals left'}
-            className="hidden h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-dark-text shadow-xs transition hover:border-fresh-green hover:text-primary-green sm:inline-flex"
-          >
-            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              scrollByCard('right');
-            }}
-            aria-label={isBn ? 'ডানে স্ক্রল করুন' : 'Scroll deals right'}
-            className="hidden h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-dark-text shadow-xs transition hover:border-fresh-green hover:text-primary-green sm:inline-flex"
-          >
-            <ChevronRight className="h-5 w-5" aria-hidden="true" />
-          </button>
-          <Link
-            to="/marketplace?sort=closing_soon"
-            className="inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-sm font-semibold text-primary-green hover:underline"
-          >
-            <span>{isBn ? 'সব দেখুন' : 'See all'}</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        </div>
+        <Link
+          to="/marketplace?sort=closing_soon"
+          className="inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 text-sm font-semibold text-primary-green hover:underline"
+        >
+          <span>{isBn ? 'সব দেখুন' : 'See all'}</span>
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
       </div>
 
-      <div
-        ref={railRef}
-        className="scrollbar-none -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2"
-      >
+      <div className="scrollbar-none -mx-4 flex cursor-grab snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 active:cursor-grabbing">
         {foods.map((food) => {
           const priced = calculateDynamicPrice(
             food.originalPrice,

@@ -19,7 +19,7 @@ import { useNow } from '../hooks/useNow';
 import { getFoods } from '../services/foods';
 import { isMockMode } from '../services/auth';
 import { AREAS, CATEGORIES, DietaryTag, FoodFilterParams, FoodItem } from '../types';
-import { getFoodDetailsExtras, translateDietaryTag } from '../utils/dishLocalization';
+import { getFoodDetailsExtras } from '../utils/dishLocalization';
 import { formatDigits, getDhakaDateKey, translateArea, translateCategory } from '../utils/i18n';
 import { calculateDynamicPrice } from '../utils/pricing';
 
@@ -308,31 +308,6 @@ export default function MarketplacePage() {
                   }`}
                 >
                   {isBn ? `৳${formatDigits(cap, lang)}-এর নিচে` : `Under ৳${String(cap)}`}
-                </button>
-              );
-            })}
-
-            {(['halal', 'veg', 'spicy'] as const).map((tag) => {
-              const active = dietFilter === tag;
-              return (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => {
-                    updateParams({ diet: active ? null : tag });
-                  }}
-                  aria-pressed={active}
-                  className={`min-h-[32px] shrink-0 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition ${
-                    active
-                      ? 'border-fresh-green bg-fresh-green text-white shadow-xs'
-                      : 'border-slate-200 bg-white text-dark-text hover:border-fresh-green'
-                  }`}
-                >
-                  {tag === 'halal' && isBn
-                    ? 'শুধু হালাল'
-                    : tag === 'veg' && isBn
-                      ? 'শুধু নিরামিষ'
-                      : translateDietaryTag(tag, lang)}
                 </button>
               );
             })}

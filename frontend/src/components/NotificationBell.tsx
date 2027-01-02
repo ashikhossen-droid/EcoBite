@@ -7,7 +7,7 @@ import { getFoodTitle } from '../utils/dishLocalization';
 import { formatBDT } from '../utils/format';
 import { formatDigits } from '../utils/i18n';
 
-export function NotificationBell() {
+export function NotificationBell({ overHero = false }: { overHero?: boolean }) {
   const { lang, isBn } = useLanguage();
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
   const [open, setOpen] = useState(false);
@@ -47,7 +47,11 @@ export function NotificationBell() {
             ? `দাম কমার সতর্কতা (${formatDigits(unreadCount, lang)}টি অপঠিত)`
             : `Price drop alerts (${String(unreadCount)} unread)`
         }
-        className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-dark-text transition hover:border-fresh-green hover:text-primary-green"
+        className={
+          overHero
+            ? 'relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white backdrop-blur-md transition hover:bg-white/20'
+            : 'relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-dark-text transition hover:border-fresh-green hover:text-primary-green'
+        }
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
         {unreadCount > 0 && (
